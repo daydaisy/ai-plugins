@@ -1,0 +1,13 @@
+{
+  "name": "ko-portfolio",
+  "description": "프로젝트 폴더를 읽어 A4 가로 한국어 포트폴리오를 만들고 슬라이드 배치를 점검한다.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kang.yj099"
+  },
+  "license": "LicenseRef-daismdaisy-1.0",
+  "dependencies": [
+    "ko-writing",
+    "ko-docs"
+  ]
+}

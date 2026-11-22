@@ -1,0 +1,36 @@
+{
+  "name": "daismdaisy",
+  "owner": {
+    "name": "daismdaisy"
+  },
+  "description": "daismdaisy의 Claude Code 플러그인",
+  "plugins": [
+    {
+      "name": "ko-writing",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/daydaisy/ai-plugins.git",
+        "path": "plugins/ko-writing"
+      },
+      "description": "자연스러운 한국어로 쓰고 고친다. 고친 문장을 내 기록으로 쌓아 내 문체에 맞춰 간다."
+    },
+    {
+      "name": "ko-docs",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/daydaisy/ai-plugins.git",
+        "path": "plugins/ko-docs"
+      },
+      "description": "설명서, 보고서, README처럼 사람이 읽는 한국어 문서의 구조를 잡는다."
+    },
+    {
+      "name": "ko-portfolio",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/daydaisy/ai-plugins.git",
+        "path": "plugins/ko-portfolio"
+      },
+      "description": "프로젝트 폴더를 읽어 A4 가로 한국어 포트폴리오를 만들고 슬라이드 배치를 점검한다."
+    }
+  ]
+}

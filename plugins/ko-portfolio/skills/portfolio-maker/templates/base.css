@@ -1,0 +1,13 @@
+/* 쪽 규격과 인쇄 설정. 프로젝트마다 바꾸지 않는다.
+   모양(서체, 글자 단계, 굵기, 간격, 쪽 뼈대, 표와 그림의 꼴)은 전부 프로젝트의 master.css에 있다.
+   여기에는 구도가 없다. 스킬은 템플릿을 갖지 않는다. */
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{-webkit-print-color-adjust:exact;print-color-adjust:exact;word-break:keep-all}
+img{display:block;max-width:100%}
+table{border-collapse:collapse}
+h1,h2,h3,h4,p,li,dd,dt,td,th,figure{margin:0}
+ul,ol{margin:0}
+.page{width:297mm;height:210mm;position:relative;overflow:hidden;break-after:page}
+.page:last-child{break-after:auto}

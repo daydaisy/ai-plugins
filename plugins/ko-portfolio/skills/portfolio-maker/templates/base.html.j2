@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>{{ meta.get('문서제목') or (meta.get('프로젝트','') ~ ' 포트폴리오') }}</title>
+<!-- scripts/build.py가 만든 파일이다. 직접 고치지 않는다. 글은 content/, 색·서체는 tokens.css, 모양은 master.css, 쪽 배치는 layout/NN.html.j2. -->
+<style>
+{{ tokens_css }}
+{{ base_css }}
+{{ master_css }}
+</style>
+</head>
+<body>
+{% for page in pages %}
+{% if page.memo %}<!-- 제작 메모 ({{ page.num }}쪽): {{ page.memo | replace('--', '—') }} -->{% endif %}
+{% include page.template %}
+{% endfor %}
+{% if applicant %}<script>window.PF_APPLICANT={{ {'name': applicant.name, 'role': applicant.role, 'email': applicant.email, 'phone': applicant.phone} | tojson }};</script>{% endif %}
+<script>
+/* 검사용 측정. check.py가 --dump-dom으로 읽는다. 레이아웃이 지켜야 할 갈고리는 둘이다.
+   .page 안의 덩어리 하나에 class="block", 덩어리 안의 그룹마다 data-group.
+   data-overflow: 쪽 넘침. data-overflow-inner: 덩어리나 그룹 넘침(잘림).
+   data-innergap: 덩어리와 그룹 안에서 이웃한 자식 사이 가장 넓은 세로 빈 간격(px)과 그 자리.
+   data-gaptop / data-gapbottom: 덩어리 위·아래 바깥 여백(px). 치우침 판단용.
+   data-bold: 제목(h1)과 표의 행 이름(th, 첫 칸)을 뺀 굵은 글자 요소 수. 굵기는 제목과 행 이름에만.
+   data-frameclash: 고정 요소(data-frame)의 상자와 겹친 요소 수와 앞의 셋. 울타리는 넘어도 되지만 고정 요소의 영역은 넘지 않는다.
+     겹침을 보는 요소는 실제로 그려지는 것만이다. 글이 바로 든 요소, 그림, 바탕이나 테두리가 있는 요소, SVG 도형. 감싸기만 하는 상자는 보지 않는다.
+   채용 문서에서만(build.py가 window.PF_APPLICANT를 넣을 때) 둘을 더 잰다. 담당자가 어느 쪽을 먼저 펴도 지원자를 알아보고 연락할 수 있어야 한다.
+   data-applicant-missing: 쪽의 보이는 글에 없는 지원자 정보(name role email phone). 비어 있으면 다 있다. 어느 쪽에 무엇이 있어야 하는지는 check.py가 쪽 유형으로 가른다.
+   data-email: 이메일 글자의 자리. "고정 요소 이름:왼쪽 mm,위 mm". 고정 요소(data-frame) 밖이면 이름 자리가 "-". 한 쪽에 이메일이 둘 이상이면 고정 요소 안의 것을 잰다.
+   글과 자료의 양. 독자는 한 쪽을 1초 훑고 마음에 들어야 읽는다. 고정 요소(data-frame) 안은 세지 않는다.
+   data-chars: 쪽에 보이는 글자 수(공백 뺌).
+   data-area: "글 면적:자료 면적"(mm²). 자료는 그림(img, svg, canvas, video, picture), 표(table), 코드 상자(pre), data-fig를 붙인 요소다. 가장 바깥 것의 상자를 잰다.
+     글 면적은 자료 밖 글자 줄의 상자를 더한 것이다. 자료 안의 글(표의 칸, 도식의 이름)은 자료 면적에 든다.
+   data-tables: 쪽에 보이는 표(table) 수.
+   data-text: 쪽에 보이는 글(innerText, 쪽번호 줄 뺌)을 encodeURIComponent 한 것. 역행 독자와 내용 채점자가 읽는 portfolio_text.md가 된다.
+   data-wordbreak: "수:예"(예는 encodeURIComponent). 공백 없는 덩어리가 낱말 안에서 두 줄로 갈린 자리. 여는 괄호 앞, 붙임표와 빗금과 쉼표 뒤는 세지 않는다. 고정 요소와 SVG 안은 보지 않는다. */
+addEventListener('load',()=>{
+  const vis=e=>e.getBoundingClientRect().height>0;
+  const FIG='img,svg,canvas,video,picture,table,pre,[data-fig]';
+  const shown=e=>{const cs=getComputedStyle(e);return cs.display!=='none'&&cs.visibility!=='hidden'&&parseFloat(cs.opacity)!==0;};
+  const measureAmount=p=>{
+    const pr=p.getBoundingClientRect(), MM=25.4/96;
+    const clip=r=>{const w=Math.min(r.right,pr.right)-Math.max(r.left,pr.left), h=Math.min(r.bottom,pr.bottom)-Math.max(r.top,pr.top); return w>0&&h>0?w*h*MM*MM:0;};
+    let fig=0, tables=0, text=0, chars=0, broken=0; const brokenAt=[];
+    // 공백 없는 덩어리(낱말, 파일 이름)가 낱말 안에서 두 줄로 갈렸나. 글자마다 줄의 위치를 보고, 줄 높이의 반 넘게 내려간 첫 글자에서 갈린 것으로 본다.
+    // 여는 괄호 앞, 붙임표와 빗금과 쉼표 뒤에서 갈린 것은 보통의 줄바꿈 자리라 세지 않는다("칸(제목," 같은 것)
+    const OPEN='([{〈《「『', SOFT='-–—/,、)]}';
+    const splitAt=(node,i,len)=>{
+      let prev=null;
+      for(let k=0;k<len;k++){
+        const rg=document.createRange(); rg.setStart(node,i+k); rg.setEnd(node,i+k+1);
+        const r=[...rg.getClientRects()].find(x=>x.width>0&&x.height>0); if(!r)continue;
+        if(prev&&r.top-prev.top>Math.min(r.height,prev.height)/2)return k;
+        prev=r;
+      }
+      return -1;
+    };
+    const splitWord=(node,i,len)=>{
+      const k=splitAt(node,i,len); if(k<1)return false;
+      const s=node.textContent;
+      return !(OPEN.includes(s[i+k])||SOFT.includes(s[i+k-1]));
+    };
+    p.querySelectorAll(FIG).forEach(e=>{
+      if(e.closest('[data-frame]')||!shown(e))return;
+      const r=e.getBoundingClientRect(); if(r.width<=0||r.height<=0)return;
+      if(e.tagName==='TABLE')tables++;
+      if(e.parentElement&&e.parentElement.closest(FIG))return;
+      fig+=clip(r);
+    });
+    const tw=document.createTreeWalker(p,NodeFilter.SHOW_TEXT); let n;
+    while((n=tw.nextNode())){
+      const s=n.textContent.replace(/[\s⁠​­]/g,''); if(!s)continue;
+      const pe=n.parentElement; if(!pe||pe.closest('[data-frame],script,style')||!shown(pe))continue;
+      const rg=document.createRange(); rg.selectNodeContents(n);
+      const rects=[...rg.getClientRects()].filter(r=>r.width>0&&r.height>0); if(!rects.length)continue;
+      chars+=s.length;
+      if(rects.length>1&&!pe.closest('svg')){
+        const re=/[^\s]{2,}/g; let m;
+        while((m=re.exec(n.textContent))){ if(splitWord(n,m.index,m[0].length)){ broken++; if(brokenAt.length<3)brokenAt.push(m[0].replace(/[⁠​]/g,'').slice(0,24)); } }
+      }
+      if(pe.closest(FIG))continue;
+      rects.forEach(r=>{text+=clip(r);});
+    }
+    p.setAttribute('data-chars',chars);
+    p.setAttribute('data-area',Math.round(text)+':'+Math.round(fig));
+    p.setAttribute('data-tables',tables);
+    if(broken)p.setAttribute('data-wordbreak',broken+':'+encodeURIComponent(brokenAt.join(' ')));
+  };
+  const AP=window.PF_APPLICANT||null;
+  const low=s=>(s||'').replace(/[⁠​­]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+  const frameName=e=>{const f=e&&e.closest('[data-frame]');return f?f.getAttribute('data-frame'):'';};
+  const emailAt=(p,em)=>{
+    const pr=p.getBoundingClientRect(), MM=25.4/96, hits=[];
+    const tw=document.createTreeWalker(p,NodeFilter.SHOW_TEXT); let n;
+    while((n=tw.nextNode())){
+      const i=n.textContent.toLowerCase().indexOf(em); if(i<0)continue;
+      const rg=document.createRange(); rg.setStart(n,i); rg.setEnd(n,i+em.length);
+      const r=rg.getBoundingClientRect(); if(r.width>0&&r.height>0)hits.push({f:frameName(n.parentElement),r});
+    }
+    if(!hits.length){ // 이메일 글자가 여러 요소로 나뉘었다. 이메일을 다 품은 가장 안쪽 요소를 잰다
+      p.querySelectorAll('*').forEach(e=>{
+        if(!low(e.innerText).includes(em)||[...e.children].some(c=>low(c.innerText).includes(em)))return;
+        const r=e.getBoundingClientRect(); if(r.width>0&&r.height>0)hits.push({f:frameName(e),r});
+      });
+    }
+    const h=hits.find(x=>x.f)||hits[0]; if(!h)return '';
+    return (h.f||'-')+':'+((h.r.left-pr.left)*MM).toFixed(1)+','+((h.r.top-pr.top)*MM).toFixed(1);
+  };
+  document.querySelectorAll('.page').forEach(p=>{
+    measureAmount(p);
+    const o=p.scrollHeight-p.clientHeight; if(o>1)p.setAttribute('data-overflow',o);
+    p.querySelectorAll('.block,[data-group]').forEach(e=>{const i=e.scrollHeight-e.clientHeight;if(i>1)p.setAttribute('data-overflow-inner',i)});
+    let maxGap=0, where='';
+    p.querySelectorAll('.block,[data-group]').forEach(c=>{
+      const kids=[...c.children].filter(vis);
+      for(let i=1;i<kids.length;i++){const g=kids[i].getBoundingClientRect().top-kids[i-1].getBoundingClientRect().bottom;
+        if(g>maxGap){maxGap=g;where=c.getAttribute('data-group')||(c.className||'').split(' ')[0]}}
+    });
+    p.setAttribute('data-innergap',Math.round(maxGap)+':'+where);
+    let bold=0;
+    p.querySelectorAll('*').forEach(e=>{if(e.closest('h1,th,tr>td:first-child'))return;
+      const has=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+      if(has&&parseInt(getComputedStyle(e).fontWeight,10)>=600)bold++});
+    p.setAttribute('data-bold',bold);
+    const frames=[...p.querySelectorAll('[data-frame]')].filter(f=>!f.parentElement.closest('[data-frame]'))
+      .map(f=>({n:f.getAttribute('data-frame'),r:f.getBoundingClientRect()})).filter(f=>f.r.width>0&&f.r.height>0);
+    if(frames.length){
+      const SVG_SHAPE=/^(path|rect|circle|ellipse|line|polyline|polygon|text|image|use)$/i;
+      const paints=e=>{
+        if(e.closest('defs,clipPath,mask,marker,pattern,symbol'))return false;
+        const cs=getComputedStyle(e);
+        if(cs.visibility==='hidden'||cs.display==='none'||parseFloat(cs.opacity)===0)return false;
+        const tag=e.tagName.toLowerCase();
+        if(e.closest('svg'))return tag!=='svg'&&SVG_SHAPE.test(tag);
+        if(/^(img|canvas|video|picture)$/.test(tag))return true;
+        if([...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()))return true;
+        if(cs.backgroundImage!=='none')return true;
+        const bg=cs.backgroundColor; if(bg&&bg!=='transparent'&&!/,\s*0\)$/.test(bg))return true;
+        return ['Top','Right','Bottom','Left'].some(s=>parseFloat(cs['border'+s+'Width'])>0&&cs['border'+s+'Style']!=='none');
+      };
+      const tol=2, hits=[];
+      p.querySelectorAll('*').forEach(e=>{
+        if(e.closest('[data-frame]')||e.querySelector('[data-frame]')||!paints(e))return;
+        const r=e.getBoundingClientRect(); if(r.width<=0||r.height<=0)return;
+        const f=frames.find(f=>r.left<f.r.right-tol&&r.right>f.r.left+tol&&r.top<f.r.bottom-tol&&r.bottom>f.r.top+tol);
+        if(f){const c=typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\s+/)[0]:'';
+          hits.push(f.n+'/'+e.tagName.toLowerCase()+c);}
+      });
+      if(hits.length)p.setAttribute('data-frameclash',hits.length+':'+[...new Set(hits)].slice(0,3).join(' '));
+    }
+    if(AP){
+      const txt=low(p.innerText);
+      p.setAttribute('data-applicant-missing',['name','role','email','phone'].filter(k=>AP[k]&&!txt.includes(low(AP[k]))).join(' '));
+      const em=low(AP.email), at=em?emailAt(p,em):'';
+      if(at)p.setAttribute('data-email',at);
+    }
+    // 쪽에 보이는 글. 화면에 놓인 줄 그대로(innerText). 쪽번호 줄은 뺀다. build.py가 portfolio_text.md로 적는다
+    // 쪽 자체의 innerText를 쓴다. 쪽 바로 아래 SVG의 글도 들어간다. 쪽번호와 쪽번호 줄은 잠시 감춰 뺀다
+    const hid=[...p.querySelectorAll('[data-frame="pageno"],[data-frame="foot"]')], hdisp=hid.map(e=>e.style.display);
+    hid.forEach(e=>{e.style.display='none';});
+    const shownText=p.innerText;
+    hid.forEach((e,i)=>{e.style.display=hdisp[i];});
+    p.setAttribute('data-text',encodeURIComponent(shownText));
+    const cs=getComputedStyle(p), pr=p.getBoundingClientRect();
+    const top=pr.top+parseFloat(cs.paddingTop), bottom=pr.bottom-parseFloat(cs.paddingBottom);
+    const block=p.querySelector('.block'); if(!block)return;
+    const kids=[...block.children].filter(vis);
+    if(kids.length){const t=Math.min(...kids.map(k=>k.getBoundingClientRect().top)), b=Math.max(...kids.map(k=>k.getBoundingClientRect().bottom));
+      p.setAttribute('data-gaptop',Math.round(t-top)); p.setAttribute('data-gapbottom',Math.round(bottom-b));}
+  });
+});
+</script>
+</body>
+</html>

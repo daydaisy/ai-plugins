@@ -1,0 +1,9 @@
+{
+  "name": "ko-docs",
+  "description": "설명서, 보고서, README처럼 사람이 읽는 한국어 문서의 구조를 잡는다.",
+  "version": "0.1.0",
+  "author": {
+    "name": "kang.yj099"
+  },
+  "license": "LicenseRef-daismdaisy-1.0"
+}

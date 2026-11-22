@@ -1,0 +1,23 @@
+/* 톤 값. 프로젝트마다 산출물에서 뽑아 이 파일만 바꾼다. 항목은 references/tokens.md의 목록과 같다.
+   아래 값은 중립 견본이다. 그대로 쓰지 않고 뽑은 값으로 바꾼다. */
+:root{
+  /* 색: 역할 8개 */
+  --paper:#FFFFFF;        /* 종이 */
+  --ink:#1A1A1A;          /* 잉크: 제목·본문 */
+  --graphite:#6B6B6B;     /* 회색: 보조 글·캡션·라벨 */
+  --hair:#DEDEDE;         /* 머리카락선 */
+  --mist:#F4F4F4;         /* 옅은 면: 캡처 받침·코드 바탕·내 열 */
+  --accent:#1A1A1A;       /* 공통 강조: 번호·차트 최종 계열 */
+  --accent-mine:#1A1A1A;  /* 내 담당 강조. 팀플이 아니면 --accent와 같게 */
+  --alert:#B42318;        /* 경고: 하락·문제 수치 */
+
+  /* 서체: 셋까지 */
+  --f-head:"Pretendard",system-ui,sans-serif;
+  --f-body:"Pretendard",system-ui,sans-serif;
+  --f-num:"JetBrains Mono",Consolas,"Pretendard",system-ui,monospace;  /* 한글은 본문 서체로 떨어지게 */
+
+  /* 형태 */
+  --radius:0mm;           /* 모서리. 산출물이 둥글면 그 값의 절반쯤 */
+  --rule:0.35mm;          /* 선 굵기 */
+  --shadow:none;          /* 캡처 그림자. 산출물에 그림자가 있을 때만. 예: 0 1mm 3mm rgba(0,0,0,.12) */
+}
