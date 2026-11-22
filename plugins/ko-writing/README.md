@@ -42,7 +42,7 @@ Claude는 공통 원칙, 보고서나 자기소개서 같은 글 종류별 기�
 
 ### 내 기록의 위치
 
-기록은 기본적으로 홈 폴더의 `.claude/korean-writing/`에 저장된다. Windows에서는 `C:\Users\<이름>\.claude\korean-writing`이다.
+기록은 기본적으로 홈 폴더의 `.daismdaisy/korean-writing/`에 저장된다. Windows에서는 `C:\Users\<이름>\.daismdaisy\korean-writing`이다. 이 마켓플레이스의 다른 플러그인도 개인 파일을 같은 `.daismdaisy` 폴더 아래에 둔다. 전에 쓰던 `.claude/korean-writing/`이 있으면 그대로 읽고, 옮길지는 한 번만 묻는다.
 
 - 플러그인 폴더 밖에 저장되므로 플러그인을 업데이트하거나 삭제해도 남는다.
 - 첫 사례를 기록할 때 폴더를 만들고 전체 경로를 알려 준다.

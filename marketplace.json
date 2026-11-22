@@ -31,6 +31,15 @@
         "path": "plugins/ko-portfolio"
       },
       "description": "프로젝트 폴더를 읽어 A4 가로 한국어 포트폴리오를 만들고 슬라이드 배치를 점검한다."
+    },
+    {
+      "name": "house-rules",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/daydaisy/ai-plugins.git",
+        "path": "plugins/house-rules"
+      },
+      "description": "일은 바로 시작하고, 프로젝트에 맞는 작업 규칙을 함께 잡고, 되돌릴 수 없는 사고를 막는다."
     }
   ]
 }

@@ -1,4 +1,4 @@
-# profile-harness: 비밀 파일
+# house-rules: 비밀 파일
 .env
 .env.*
 !.env.example
