@@ -574,7 +574,7 @@ EOF
 
 # T11: 목표 목록(FOCUS.local.md, FOCUS.done.local.md). 어느 저장소에서나 개인 파일이다. 이름이 비슷한 문서는 막지 않는다.
 T11="$tmp/t11"; mkdir -p "$T11/src" "$T11/docs"; git -C "$T11" init -q; on_branch "$T11" feature/x
-echo '# 목표 목록' > "$T11/FOCUS.local.md"; echo '- 2026-11-22 MVP' > "$T11/FOCUS.done.local.md"; : > "$T11/src/app.ts"; echo '# a11y' > "$T11/docs/focus.md"
+echo '# 목표 목록' > "$T11/FOCUS.local.md"; echo '- 2026-01-15 MVP' > "$T11/FOCUS.done.local.md"; : > "$T11/src/app.ts"; echo '# a11y' > "$T11/docs/focus.md"
 each 2 "$T11" <<'EOF'
 git add .
 git add -A
@@ -814,7 +814,7 @@ has() {  # 출력 기대글자 라벨 [not]
 FD="$tmp/fc"; mkdir -p "$FD"/{none,one/sub,plain,deep,tabs,many,long,main}
 today=$(date +%Y-%m-%d)
 git -C "$FD/one" init -q
-printf '# 목표 목록\r\n\r\n- [ ] MVP (완료 기준: 가입하고 로그인하면 홈)\r\n  - [x] 회원가입 화면\r\n  - [ ] 로그인 화면 ← 진행 중 (%s) (완료 기준: 로그인하면 \033[31m홈으로)\r\n    - [ ] 비밀번호 안내\r\n  - [ ] 가입 이메일 확인\r\n- [ ] Phase 1\r\n  - [ ] 결제 ← 진행 중 (2020-01-01)\r\n\r\n## 나중\r\n- [ ] 다크모드 (2026-11-22)\r\n- [ ] 버튼 색\r\n' "$today" > "$FD/one/FOCUS.local.md"
+printf '# 목표 목록\r\n\r\n- [ ] MVP (완료 기준: 가입하고 로그인하면 홈)\r\n  - [x] 회원가입 화면\r\n  - [ ] 로그인 화면 ← 진행 중 (%s) (완료 기준: 로그인하면 \033[31m홈으로)\r\n    - [ ] 비밀번호 안내\r\n  - [ ] 가입 이메일 확인\r\n- [ ] Phase 1\r\n  - [ ] 결제 ← 진행 중 (2020-01-01)\r\n\r\n## 나중\r\n- [ ] 다크모드 (2026-01-15)\r\n- [ ] 버튼 색\r\n' "$today" > "$FD/one/FOCUS.local.md"
 out=$(fc "$FD/none"); if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 목표 알림: 목록이 없으면 침묵'; fi
 out=$(fc "$FD/one/sub")
 has "$out" 'one/FOCUS.local.md'                                   '저장소 하위 폴더에서 열면 저장소 루트의 목록'

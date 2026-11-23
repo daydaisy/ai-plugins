@@ -126,7 +126,7 @@ claude plugin uninstall house-rules
 | `agents/` | 읽기 전용 리뷰 에이전트 |
 | `scripts/`, `hooks/` | 훅과 회귀 테스트 (`bash scripts/test_guards.sh`) |
 
-버전 0.2.0. 한국어판입니다.
+버전 0.2.1. 한국어판입니다.
 
 ## 사용 조건
 

@@ -34,7 +34,7 @@
 
 ## 처음 만들 때
 
-기록 폴더가 없는데 적을 것이 처음 생기면 묻지 않고 만든다. 이 스킬 폴더의 `templates/`에서 `data-readme.md`를 `README.md`로, `my-style.md`, `cases.md`, `changelog.md`를 같은 이름으로 복사한다. 만든 직후 한 줄로 알린다. 경로는 `~`를 풀어 쓴 전체 경로로 적는다.
+기록 폴더가 없는데 적을 것이 처음 생기면 묻지 않고 만든다. 이 스킬 폴더의 `templates/`에서 `data-readme.md`를 `README.md`로, `my-style.md`, `cases.md`, `changelog.md`를 같은 이름으로 복사한다. 상위 폴더 `~/.daismdaisy/`에 `README.md`가 없으면 `templates/daismdaisy-readme.md`를 그 이름으로 복사한다. 있으면 건드리지 않는다. 홈 폴더에 따로 떨어진 폴더라 무엇인지 알 수 있게 하려는 것이다. 만든 직후 한 줄로 알린다. 경로는 `~`를 풀어 쓴 전체 경로로 적는다.
 
 > 내 기록 폴더를 만들었어요: C:\Users\이름\.daismdaisy\korean-writing (고친 문장과 내 문체가 여기 쌓입니다)
 

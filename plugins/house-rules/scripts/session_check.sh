@@ -28,7 +28,7 @@ fi
 
 harness_state "$dir"
 if [ "$HARNESS_STATE" = setup ]; then
-  # 세팅은 있는데 프로파일이 [미정]이면 한 줄을 넣는다. 규칙 문서의 글자 하나에 맡기면 세션이 놓친다(사용자가 앱 개발 중에 안 떴다고 했다).
+  # 세팅은 있는데 프로파일이 [미정]이면 한 줄을 넣는다. 규칙 문서의 글자 하나에 맡기면 세션이 놓친다.
   # 표식은 세팅이 넣은 스텁 checklist.md 의 첫 줄이다. 프로파일을 정했거나 "없음"으로 적었으면 그 첫 줄이 다르므로 조용하다
   stub="$HARNESS_DIR/.claude/profile/checklist.md"
   if [ "$src" != resume ] && [ -f "$stub" ]; then
