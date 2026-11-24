@@ -25,6 +25,9 @@
    data-bold: 제목(h1)과 표의 행 이름(th, 첫 칸)을 뺀 굵은 글자 요소 수. 굵기는 제목과 행 이름에만.
    data-frameclash: 고정 요소(data-frame)의 상자와 겹친 요소 수와 앞의 셋. 울타리는 넘어도 되지만 고정 요소의 영역은 넘지 않는다.
      겹침을 보는 요소는 실제로 그려지는 것만이다. 글이 바로 든 요소, 그림, 바탕이나 테두리가 있는 요소, SVG 도형. 감싸기만 하는 상자는 보지 않는다.
+   data-textclash: 서로 다른 그룹의 글이 겹친 수와 앞의 셋("수:앞 글~뒤 글 …", encodeURIComponent). 글이 바로 든 요소마다 글 줄의 상자를 모으고,
+     가장 가까운 그룹(data-group, .block, 없으면 쪽)이 다른 것끼리 견준다. 그림(data-fig, svg) 안과 고정 요소(data-frame) 안은 보지 않는다.
+     줄 높이가 글자 높이보다 작으면 글 줄의 상자를 줄 높이만큼으로 줄여 견준다. 간격 없이 붙인 두 그룹을 겹친 것으로 세지 않으려는 것이다.
    채용 문서에서만(build.py가 window.PF_APPLICANT를 넣을 때) 둘을 더 잰다. 담당자가 어느 쪽을 먼저 펴도 지원자를 알아보고 연락할 수 있어야 한다.
    data-applicant-missing: 쪽의 보이는 글에 없는 지원자 정보(name role email phone). 비어 있으면 다 있다. 어느 쪽에 무엇이 있어야 하는지는 check.py가 쪽 유형으로 가른다.
    data-email: 이메일 글자의 자리. "고정 요소 이름:왼쪽 mm,위 mm". 고정 요소(data-frame) 밖이면 이름 자리가 "-". 한 쪽에 이메일이 둘 이상이면 고정 요소 안의 것을 잰다.
@@ -149,6 +152,29 @@ addEventListener('load',()=>{
       });
       if(hits.length)p.setAttribute('data-frameclash',hits.length+':'+[...new Set(hits)].slice(0,3).join(' '));
     }
+    { // 서로 다른 그룹의 글이 겹친 자리. 좌표로 놓은 묶음의 글이 한 줄 늘면 아래 묶음과 겹치는데 넘침 검사로는 잡히지 않는다
+      const items=[];
+      p.querySelectorAll('*').forEach(e=>{
+        if(e.closest('[data-frame],[data-fig],svg,script,style')||!shown(e))return;
+        // 글 줄의 상자는 서체의 글자 높이라서 줄 높이를 1.0~1.2로 준 글에서는 줄 상자 밖으로 나온다. 붙여 놓은 두 그룹이 겹친 것으로 세지 않게
+        // 줄 높이가 글자 높이보다 작으면 상자를 가운데 기준으로 줄 높이만큼으로 줄여 견준다. 줄 높이가 normal 이면 글자 높이 그대로다
+        const lh=parseFloat(getComputedStyle(e).lineHeight), rects=[];
+        [...e.childNodes].filter(n=>n.nodeType===3&&n.textContent.trim()).forEach(n=>{
+          const rg=document.createRange(); rg.selectNodeContents(n);
+          [...rg.getClientRects()].forEach(r=>{if(r.width<=0||r.height<=0)return;
+            const c=(r.top+r.bottom)/2, h=Number.isFinite(lh)&&lh<r.height?lh:r.height;
+            rects.push({left:r.left,right:r.right,top:c-h/2,bottom:c+h/2});});
+        });
+        if(rects.length)items.push({e,g:e.closest('[data-group],.block')||p,rects,t:low(e.textContent).slice(0,12)});
+      });
+      const tol=1, pairs=[];
+      const meet=(r,s)=>r.left<s.right-tol&&r.right>s.left+tol&&r.top<s.bottom-tol&&r.bottom>s.top+tol;
+      for(let a=0;a<items.length;a++)for(let b=a+1;b<items.length;b++){
+        const A=items[a], B=items[b];
+        if(A.g===B.g||A.e.contains(B.e)||B.e.contains(A.e))continue;
+        if(A.rects.some(r=>B.rects.some(s=>meet(r,s))))pairs.push(A.t+'~'+B.t);
+      }
+      if(pairs.length)p.setAttribute('data-textclash',pairs.length+':'+encodeURIComponent(pairs.slice(0,3).join(' ')));    }
     if(AP){
       const txt=low(p.innerText);
       p.setAttribute('data-applicant-missing',['name','role','email','phone'].filter(k=>AP[k]&&!txt.includes(low(AP[k]))).join(' '));

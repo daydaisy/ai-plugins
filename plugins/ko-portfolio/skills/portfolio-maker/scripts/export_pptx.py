@@ -1115,7 +1115,7 @@ def _xfrm(sp) -> tuple:
 def build_pptx(data: dict, project: Path, out: Path) -> dict:
     if not data.get("pages"):
         raise SystemExit("오류: 측정한 쪽이 없다. portfolio.html 에 .page 가 있는지 본다")
-    # 마스터와 레이아웃을 세우다 예상 못한 XML 로 실패하면, 마스터 없이 빈 레이아웃과 RGB, 서체 이름으로 다시 만든다
+    # 마스터와 레이아웃을 만들다 예상 못한 XML 로 실패하면, 마스터 없이 빈 레이아웃과 RGB, 서체 이름으로 다시 만든다
     master_error = None
     try:
         prs, info = _compose(data, project, with_master=True)
@@ -1257,7 +1257,7 @@ def export(project: Path) -> Path:
     print(f"만듦: {out} ({info['pages']}쪽, 슬라이드에 글 상자 {c['text']}, 사각형 {c['rect']}, 선 {c['line']}, 그림 {c['img']})")
     lf = info["lifted"]
     if info["master_error"]:
-        print(f"알림: 마스터와 레이아웃을 세우지 못해 이전 방식(기본 마스터, 빈 레이아웃, RGB 색, 서체 이름)으로 내보냈다 — {info['master_error']}")
+        print(f"알림: 마스터와 레이아웃을 만들지 못해 이전 방식(기본 마스터, 빈 레이아웃, RGB 색, 서체 이름)으로 내보냈다 — {info['master_error']}")
     else:
         lay = ", ".join(f"{t} {n}쪽" for t, n in info["layouts"].items())
         print(f"레이아웃: {lay}. 뼈대 도형을 마스터로 {lf['master']}개, 레이아웃으로 {lf['layout']}개 옮겼다. 라벨 자리 표시자 {lf['label']}, 제목 자리 표시자 {lf['title']}")

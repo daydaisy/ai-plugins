@@ -10,6 +10,8 @@
 옛 형식의 content 파일과 tokens.css 는 파일 전체가 잠금 단위다. 잠긴 것이 바뀌면 build.py 가 만들지 않는다.
 넘침과 양은 Edge 헤드리스 --dump-dom 으로 측정 스크립트(templates/base.html.j2)가 쪽마다 남긴 값을 읽는다. PDF 를 만들지 않는다.
 채용 문서(analysis.md 머리 키 채용: 예)면 같은 DOM 에서 쪽마다 지원자 정보와 이메일 자리도 본다.
+brief.md 에 '## 디자인 방향' 절이 없거나 비어 있으면 경고한다. decisions.md 에 '구성 확인:', '대표 시안 승인:' 기록이 없으면 배치 단계에 따라 경고한다.
+decisions.md 의 '검사 예외:' 줄과 맞는 오류와 경고는 보고 끝의 '알고 둔 것'으로 옮긴다. 오류는 이유에 사용자의 말이 있을 때만 옮긴다.
 """
 from __future__ import annotations
 
@@ -187,41 +189,18 @@ def check_content(project: Path, meta: dict, pages: list[pc.Page]) -> tuple[list
             if fig and fig.get("missing"):
                 errors.append(f"{tag}: 그림 파일이 없다 — {fig['missing']}")
 
+        # 칸의 모양이 아닌 것을 보는 검사. 두 형식 모두에 돈다
         if t == "표지":
             if not (p.meta.get("정의") or p.sec("정의")):
                 errors.append(f"{tag}: 정의 한 문장이 없다")
-            if not pc.figure(p.sec("주인", "그림"), project) and not pc.items(p.sec("문제")):
-                warns.append(f"{tag}: 표지에 주인(## 주인 그림이나 표)도 문제 항목(## 문제)도 없다")
-            fl = pc.items(p.sec("흐름"))
-            if fl and not 3 <= len(fl) <= 6:
-                warns.append(f"{tag}: 흐름 {len(fl)}단계. 3~6단계")
             if meta.get("팀", "").startswith("예") and not meta.get("내이름"):
                 errors.append("analysis.md: 팀 프로젝트인데 내이름이 없다")
-            if len(pc.kv(p.sec("사실"))) > 5:
-                warns.append(f"{tag}: 사실 줄 {len(pc.kv(p.sec('사실')))}항목. 4항목 안팎")
-        elif t == "역할":
-            tb = pc.md_table(p.sec("표"))
-            if not tb:
-                errors.append(f"{tag}: ## 표 에 마크다운 표가 없다")
-            else:
-                header, rows = tb
-                if meta.get("내이름") not in header[1:]:
-                    errors.append(f"{tag}: 표 머리에 내이름 '{meta.get('내이름')}' 열이 없다. 열: {header[1:]}")
-                if len(rows) > 12:
-                    warns.append(f"{tag}: 행 {len(rows)}개. 12행을 넘으면 넘치기 쉽다")
-                if not lead:
-                    errors.append(f"{tag}: 리드(팀 구성과 내 역할 한 줄)가 없다")
-        elif t == "사례":
-            ks = pc.items(p.sec("핵심"))
-            if ks and len(ks) > 4:
-                warns.append(f"{tag}: 핵심 항목 {len(ks)}개. 3개 안팎")
-        elif t == "결과":
-            for it in pc.items(p.sec("수치")):
-                if not it["sub"]:
-                    warns.append(f"{tag}: 수치 '{it['title']}'에 조건이 없다. '값 — 조건' 꼴")
-        elif t == "기능":
-            if not any(n in p.sections for n in ("입력", "처리", "결과")):
-                warns.append(f"{tag}: 기능 쪽은 ## 입력 / ## 처리 / ## 결과 칸이 기본")
+        elif t == "역할" and not lead:
+            errors.append(f"{tag}: 리드(팀 구성과 내 역할 한 줄)가 없다")
+        if not p.fact_format:
+            e_old, w_old = check_old_cells(p, tag, meta, project)
+            errors += e_old
+            warns += w_old
 
     if nums and nums != list(range(1, len(nums) + 1)):
         warns.append(f"쪽 번호가 1부터 이어지지 않는다: {nums}")
@@ -253,8 +232,46 @@ def check_content(project: Path, meta: dict, pages: list[pc.Page]) -> tuple[list
     return errors, warns
 
 
+def check_old_cells(p: pc.Page, tag: str, meta: dict, project: Path) -> tuple[list[str], list[str]]:
+    """옛 형식 칸(## 주인, ## 문제, ## 흐름, ## 사실, ## 표, ## 핵심, ## 수치, ## 입력, ## 처리, ## 결과)의 모양과 수.
+    옛 형식 쪽에서만 부른다. 사실 형식 쪽은 이 칸을 쓰지 않아도 되는데, 거기서 돌면 맞지 않는 경고가 내내 나와 다른 경고를 묻었다."""
+    errors, warns = [], []
+    t = p.type
+    if t == "표지":
+        if not pc.figure(p.sec("주인", "그림"), project) and not pc.items(p.sec("문제")):
+            warns.append(f"{tag}: 표지에 주인(## 주인 그림이나 표)도 문제 항목(## 문제)도 없다")
+        fl = pc.items(p.sec("흐름"))
+        if fl and not 3 <= len(fl) <= 6:
+            warns.append(f"{tag}: 흐름 {len(fl)}단계. 3~6단계")
+        if len(pc.kv(p.sec("사실"))) > 5:
+            warns.append(f"{tag}: 사실 줄 {len(pc.kv(p.sec('사실')))}항목. 4항목 안팎")
+    elif t == "역할":
+        tb = pc.md_table(p.sec("표"))
+        if not tb:
+            errors.append(f"{tag}: ## 표 에 마크다운 표가 없다")
+        else:
+            header, rows = tb
+            if meta.get("내이름") not in header[1:]:
+                errors.append(f"{tag}: 표 머리에 내이름 '{meta.get('내이름')}' 열이 없다. 열: {header[1:]}")
+            if len(rows) > 12:
+                warns.append(f"{tag}: 행 {len(rows)}개. 12행을 넘으면 넘치기 쉽다")
+    elif t == "사례":
+        ks = pc.items(p.sec("핵심"))
+        if ks and len(ks) > 4:
+            warns.append(f"{tag}: 핵심 항목 {len(ks)}개. 3개 안팎")
+    elif t == "결과":
+        for it in pc.items(p.sec("수치")):
+            if not it["sub"]:
+                warns.append(f"{tag}: 수치 '{it['title']}'에 조건이 없다. '값 — 조건' 꼴")
+    elif t == "기능":
+        if not any(n in p.sections for n in ("입력", "처리", "결과")):
+            warns.append(f"{tag}: 기능 쪽은 ## 입력 / ## 처리 / ## 결과 칸이 기본")
+    return errors, warns
+
+
 EXPR_KIND = "성격"  # '## 표현' 칸에서 쪽마다 답하는 키. 이 쪽 내용의 관계(references/structure.md '표현 설계')
 EXPR_ORDER = "읽는 순서"
+EXPR_HERO = "주인공"  # 이 쪽의 질문에 답하고 가장 큰 자리를 받을 것 하나. 디자인 채점의 D8 이 가장 큰 자리와 견준다
 EXPR_VARIETY_MIN_PAGES = 3  # 성격의 답이 모두 같은지는 답한 본문 쪽이 셋 이상일 때만 본다. 둘은 우연히 같을 수 있다
 
 
@@ -279,8 +296,8 @@ def check_facts(p: pc.Page, tag: str) -> tuple[list[str], list[str]]:
         warns.append(f"{tag}: '## 표현' 칸이 없다. 7단계 표현 설계에서 이 쪽 내용의 성격과 사실마다 맡는 꼴을 정한다")
         return errors, warns
     expr = dict(pc.kv(p.sec(pc.EXPR_SEC)))
-    for key in (EXPR_KIND, EXPR_ORDER):
-        if not expr.get(key):
+    for key in (EXPR_KIND, EXPR_ORDER, EXPR_HERO):
+        if not has_value(expr.get(key, "").replace("→", "")):  # 양식의 '…'와 화살표만 옮긴 답은 답이 아니다
             warns.append(f"{tag}: '## 표현'에 '{key}:' 답이 없다")
     no_form = [f["n"] for f in fs if f["core"] and not f["form"]]
     if no_form:
@@ -372,6 +389,76 @@ def check_applicant_dom(meta: dict, pages: list[pc.Page], secs: list[str]) -> tu
     return errors, warns
 
 
+# brief.md 의 디자인 방향. 5단계에서 사용자에게 받거나 시안으로 고른 것을 적는 절이다(references/files.md).
+# 톤과 마스터가 여기서 값을 고르고, 디자인 채점의 D20 이 이것과 쪽을 견준다.
+# 오류가 아니라 경고다. 이 절이 없는 옛 프로젝트를 다시 조립할 때 멈추지 않게 하려는 것이다.
+DIRECTION_SEC = "디자인 방향"
+# 양식의 예를 그대로 옮긴 자리 표시. 이것만 남은 줄은 값이 없는 줄로 본다. brief.md 의 디자인 방향과 decisions.md 의 기록이 같이 쓴다
+PLACEHOLDERS = re.compile(r"…|\.\.\.|\[미정\]")
+# 자리 표시를 뺀 뒤 값이 남았는지 볼 때 양끝에서 걷어 내는 글자. 쉼표, 괄호, 표의 칸 구분이다
+VALUE_STRIP = " \t,.()|"
+# 값으로 세지 않는 키. '고른 시안'은 낱말을 받아 시안을 그리지 않았으면 '없음'이 정상 값이라, 이 줄만 있는 절은 방향이 빈 것이다
+DIRECTION_SKIP_KEYS = {"고른 시안"}
+
+
+def has_direction_value(raw: str) -> bool:
+    """절의 줄 가운데 '키:' 뒤에 자리 표시가 아닌 값이 하나라도 있으면 참. HTML 주석과 DIRECTION_SKIP_KEYS 의 줄은 값으로 치지 않는다."""
+    body = re.sub(r"<!--.*?-->", "", raw or "", flags=re.S)
+    for line in body.splitlines():
+        line = line.strip().lstrip("-*").strip()
+        if ":" in line:
+            key, line = line.split(":", 1)
+            if key.strip() in DIRECTION_SKIP_KEYS:
+                continue
+        if PLACEHOLDERS.sub("", line).strip(VALUE_STRIP):
+            return True
+    return False
+
+
+def check_brief(project: Path) -> list[str]:
+    """brief.md 의 '## 디자인 방향' 절이 없거나 비어 있으면 경고 한 줄."""
+    bp = project / "brief.md"
+    fix = "5단계에서 받은 인상 낱말, 참고, 콘셉트, 쓰지 않을 꼴, 고른 시안을 적는다. 이 절이 없거나 비어 있으면 디자인 채점의 D20 이 탈락한다"
+    if not bp.exists():
+        return [f"brief.md: 파일이 없어 '## {DIRECTION_SEC}' 절을 찾지 못했다. {fix}"]
+    doc = pc.parse_doc(bp)
+    if DIRECTION_SEC not in doc.sections:
+        return [f"brief.md: '## {DIRECTION_SEC}' 절이 없다. {fix}"]
+    if not has_direction_value(doc.sections[DIRECTION_SEC]):
+        return [f"brief.md: '## {DIRECTION_SEC}' 절이 비어 있다. {fix}"]
+    return []
+
+
+# decisions.md 에서 사용자의 답을 기다린 두 자리의 기록을 찾는 머리(references/files.md 의 decisions.md 절).
+# 스킬을 읽지 않은 세션도 조립할 때마다 이 검사 결과는 본다. 옛 프로젝트를 다시 조립할 때 멈추지 않게 둘 다 경고다.
+LAYOUT_HEAD = "구성 확인"
+REP_HEAD = "대표 시안 승인"
+
+
+def has_record(text: str, head: str) -> bool:
+    """'head:' 뒤에 자리 표시가 아닌 값이 남은 줄이 하나라도 있으면 참. 표의 행이면 머리 뒤의 칸(사용자의 말)까지 값으로 본다.
+    양식의 예를 그대로 옮긴 줄('구성 확인: … | … |')은 기록으로 세지 않는다."""
+    for m in re.finditer(rf"{head}\s*:(.*)$", text, flags=re.M):
+        if PLACEHOLDERS.sub("", m.group(1)).strip(VALUE_STRIP):
+            return True
+    return False
+
+
+def check_decisions(project: Path, pages: list[pc.Page], built: list[pc.Page]) -> list[str]:
+    """배치 파일이 하나라도 있는데 '구성 확인:' 기록이 없거나, 모든 쪽에 배치 파일이 있는데 '대표 시안 승인:' 기록이 없으면 경고."""
+    if not built:
+        return []
+    dp = project / "decisions.md"
+    text = dp.read_text("utf-8-sig") if dp.exists() else ""
+    warns = []
+    if not has_record(text, LAYOUT_HEAD):
+        warns.append(f"decisions.md: '{LAYOUT_HEAD}:' 기록이 없다. 배치를 짜기 전에 독자와 용도, 총 쪽수와 근거, 쪽마다의 질문을 "
+                     f"사용자에게 보이고 받은 답을 이 머리로 적는다")
+    if len(built) == len(pages) and not has_record(text, REP_HEAD):
+        warns.append(f"decisions.md: '{REP_HEAD}:' 기록이 없다. 모든 쪽을 짜기 전에 대표 쪽 두세 장을 시안으로 보이고 받은 답을 이 머리로 적는다")
+    return warns
+
+
 def check_files(project: Path, pages: list[pc.Page]) -> tuple[list[str], list[pc.Page]]:
     """마스터가 있는지와, 배치 파일(layout/NN.html.j2)이 없는 쪽. 돌려주는 값은 (오류, 배치 파일이 없는 쪽).
     마스터가 없으면 만들지 않는다. 배치 파일이 없는 쪽은 8단계 배치가 아직 쓰는 중이라 그 쪽만 빼고 조립한다.
@@ -438,6 +525,11 @@ def check_overflow(html_path: Path, secs: list[str] | None = None, nums: list[in
         mf = re.search(r'data-frameclash="(\d+):([^"]*)"', sec)
         if mf:
             errors.append(f"{i:02d}쪽: 고정 요소의 영역을 침범한 요소가 {mf.group(1)}개 있다 ({mf.group(2)}). 고정 요소 영역 밖으로 옮긴다")
+        # 서로 다른 그룹의 글이 겹친 자리. 값은 "수:앞 글~뒤 글 …"(encodeURIComponent). 좌표로 놓은 묶음의 글이 늘면 아래 묶음과 겹친다
+        mt = re.search(r'data-textclash="(\d+):([^"]*)"', sec)
+        if mt:
+            warns.append(f"{i:02d}쪽: 서로 다른 그룹의 글이 겹친 자리가 {mt.group(1)}곳 ({unquote(mt.group(2))}). "
+                         "글이 늘어난 묶음의 자리와 크기를 다시 본다. 일부러 겹친 것이면 decisions.md 에 검사 예외로 적는다")
         m4 = re.search(r'data-gaptop="(-?\d+)"', sec)
         m5 = re.search(r'data-gapbottom="(-?\d+)"', sec)
         if m4 and m5:
@@ -471,7 +563,8 @@ def check_amount(pages: list[pc.Page], secs: list[str]) -> tuple[list[str], list
         if ma:
             text, fig = int(ma.group(1)), int(ma.group(2))
             if text > fig:
-                warns.append(f"{i:02d}쪽: 글 면적({text}mm²)이 자료 면적({fig}mm²)보다 크다. 사실 가운데 그림, 도형, 캡처 위 표시가 맡을 것이 있는지 본다."
+                warns.append(f"{i:02d}쪽: 글 면적({text}mm²)이 자료 면적({fig}mm²)보다 크다. 주인공은 시각화 자료가 기본이다(references/structure.md 의 '주인공')."
+                             " 이 쪽의 주인공 답과, 사실 가운데 그림, 도형, 캡처 위 표시가 맡을 것이 있는지 본다."
                              " HTML 요소로 그린 도식이면 그 묶음에 data-fig 를 붙인다")
         mt = re.search(r'data-tables="(\d+)"', sec)
         if mt and int(mt.group(1)) > 0:
@@ -493,14 +586,135 @@ def shown_texts(secs: list[str]) -> list[str] | None:
     return out
 
 
+# 쪽에 보이는 글에 글자로 남은 HTML 태그. 칸의 글이 이스케이프되어 '<br>' 같은 것이 화면에 그대로 찍힌 것이다.
+# 코드 상자에 일부러 보인 태그가 걸리면 decisions.md 에 검사 예외로 적는다. 태그 이름은 칸의 글에 넣었다가 글자로 남기 쉬운 것만 둔다.
+# 한 글자 이름(b, i, a, p)을 두면 '<T>'나 '<b and c>' 같은 꺾쇠와 비교식이 걸린다
+HTML_TAG_TEXT = re.compile(r"</?(?:br|span|div|strong|em|sup|sub)\b[^<>]*/?>", re.I)
+
+
+def check_literal_tags(pages: list[pc.Page], texts: list[str]) -> list[str]:
+    """측정 스크립트가 읽은 쪽의 글(portfolio_text.md 가 되는 글)에서 글자로 남은 HTML 태그를 찾는다."""
+    warns = []
+    for k, (p, text) in enumerate(zip(pages, texts), start=1):
+        found = sorted(set(HTML_TAG_TEXT.findall(text or "")))
+        if found:
+            warns.append(f"{p.num or k:02d}쪽: 보이는 글에 HTML 태그가 글자로 남아 있다 — {' '.join(found[:3])}. "
+                         "쪽 배치 파일이 칸의 글을 어떤 필터로 찍는지 본다")
+    return warns
+
+
+# 검사 예외. decisions.md 에 '검사 예외: 쪽 | 검사 문구의 일부 | 이유' 줄로 적는다(references/files.md 의 decisions.md 절).
+# 맞는 오류와 경고는 본 목록에서 빼고 보고 끝의 '알고 둔 것'에 한 줄씩 둔다. 사용자가 받아들인 오류가 보고마다 붙어 다른 경고를 묻었다.
+# 오류는 좁게만 빠진다. 쪽 번호나 파일 이름으로 자리를 정해야 하고('전체'는 안 된다), 이유가 '사용자:' 뒤에 따옴표로 인용한 사용자의 말이어야 한다.
+# 세션의 판단만으로, 또는 넓게 건 줄 하나로 여러 오류를 덮지 않게 하려는 것이다
+EXC_HEAD = "검사 예외"
+EXC_USER = "사용자:"
+EXC_ALL = "전체"
+EXC_FORM = "'검사 예외: 쪽 번호나 파일 이름이나 전체 | 검사 문구의 일부 | 이유'"
+QUOTES = "\"'“”‘’`「」『』"
+USER_QUOTED = re.compile(r"^사용자:\s*[\"“'‘「『](.+?)[\"”'’」』]")  # 오류 예외의 이유. '사용자: "…"'
+EXC_FILE = re.compile(r"[A-Za-z_][\w-]*\.md")  # 쪽 표시가 없는 검사 문구의 머리('analysis.md:' 같은 것)
+# 검사 문구의 일부는 공백을 빼고 이만큼은 되어야 한다. '글 면적', '리드'처럼 짧은 낱말은 여러 검사 문구에 들어 있어
+# 줄 하나가 뜻하지 않은 검사까지 뺀다. 쪽 표시 뒤의 검사 문구는 대개 여섯 글자면 하나로 갈린다. 판단으로 정한 기준이다
+PHRASE_MIN = 6
+MSG_PAGE = re.compile(r"^0*(\d+)(?:\.md|쪽)")  # 검사 문구 앞의 쪽 표시. 'NN.md:' 나 'NN쪽:'
+SHORT_LEN = 60  # '알고 둔 것' 한 줄에 남길 검사 문구의 길이
+
+
+def has_value(s: str) -> bool:
+    return bool(PLACEHOLDERS.sub("", s or "").strip(VALUE_STRIP + QUOTES))
+
+
+def load_exceptions(project: Path) -> tuple[list[dict], list[str]]:
+    """decisions.md 의 검사 예외 줄. 돌려주는 값은 (예외 목록, 꼴이 맞지 않아 쓰지 않은 줄의 경고).
+    파일 어디에 적혀도 읽는다. 표의 행이어도 되고 목록 줄이어도 된다. 머리 뒤를 '|'로 가른 칸 셋을 자리, 문구, 이유로 읽는다.
+    자리는 쪽 번호(여럿 가능), 파일 이름(쪽 표시가 없는 검사 문구), '전체' 가운데 하나다."""
+    dp = project / "decisions.md"
+    if not dp.exists():
+        return [], []
+    rules, warns = [], []
+    for m in re.finditer(rf"{EXC_HEAD}\s*:(.*)$", dp.read_text("utf-8-sig"), flags=re.M):
+        line = m.group(0).strip()[:SHORT_LEN]
+        cells = [c.strip() for c in m.group(1).split("|") if c.strip()]
+        if len(cells) < 3 or not has_value(cells[1]) or not has_value(" ".join(cells[2:])):
+            if has_value(m.group(1)):
+                warns.append(f"decisions.md: 검사 예외 줄의 꼴이 맞지 않아 쓰지 않았다 — '{line}'. {EXC_FORM} 꼴로 적는다")
+            continue
+        where, phrase, reason = cells[0], cells[1].strip(QUOTES), " | ".join(cells[2:])
+        if len(re.sub(r"\s", "", phrase)) < PHRASE_MIN:
+            warns.append(f"decisions.md: 검사 예외 줄의 검사 문구가 짧아 쓰지 않았다 — '{line}'. 보고의 검사 문구에서 공백을 빼고 {PHRASE_MIN}글자 이상 옮긴다")
+            continue
+        if EXC_ALL in where:
+            scope = {"all": True}
+        elif EXC_FILE.fullmatch(where):
+            scope = {"file": where}
+        elif re.findall(r"\d+", where):
+            scope = {"pages": {int(n) for n in re.findall(r"\d+", where)}}
+        else:
+            warns.append(f"decisions.md: 검사 예외 줄에 자리가 없다 — '{line}'. 쪽 번호나 파일 이름이나 '{EXC_ALL}'을 적는다")
+            continue
+        q = USER_QUOTED.match(reason)
+        user = bool(q and has_value(q.group(1)))
+        rules.append({**scope, "phrase": phrase, "reason": reason, "user": user})
+    return rules, warns
+
+
+def exception_for(msg: str, rules: list[dict]) -> list[dict]:
+    """검사 문구에 맞는 예외. 문구의 일부가 들어 있고, 자리가 맞아야 한다.
+    쪽 번호면 문구 앞의 쪽 표시가 그 쪽이고, 파일 이름이면 문구가 '그 파일:'로 시작한다."""
+    text = msg.removeprefix("오류 ")
+    m = MSG_PAGE.match(text)
+    page = int(m.group(1)) if m else None
+    out = []
+    for r in rules:
+        if r["phrase"] not in text:
+            continue
+        if r.get("all") or (r.get("file") and text.startswith(r["file"] + ":")) or (r.get("pages") and page in r["pages"]):
+            out.append(r)
+    return out
+
+
+def apply_exceptions(errors: list[str], warns: list[str], rules: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """돌려주는 값은 (남은 오류, 남은 경고, 알고 둔 것). 사용자의 말이 없는 예외에 맞은 오류는 남기고 그 사실을 경고한다."""
+    kept_e, kept_w, known, notes = [], [], [], []
+
+    def short(msg: str) -> str:
+        msg = msg.removeprefix("오류 ")
+        return msg[:SHORT_LEN] + ("…" if len(msg) > SHORT_LEN else "")
+
+    for e in errors:
+        hits = exception_for(e, rules)
+        ok = next((r for r in hits if r["user"] and not r.get("all")), None)
+        if ok:
+            known.append(f"{short(e)} ({ok['reason']})")
+            continue
+        kept_e.append(e)
+        if hits:
+            r = next((r for r in hits if r["user"]), hits[0])
+            why = f"자리가 '{EXC_ALL}'라서" if r["user"] else f"이유가 '{EXC_USER}' 뒤에 따옴표로 인용한 사용자의 말이 아니라서"
+            note = (f"decisions.md: 검사 예외 '{r['phrase']}'가 오류에 맞았지만 {why} 오류를 빼지 않았다. "
+                    "오류 예외는 쪽 번호나 파일 이름으로 자리를 정하고, 이유에 사용자의 말을 따옴표로 인용한다")
+            if note not in notes:
+                notes.append(note)
+    for w in warns:
+        hits = exception_for(w, rules)
+        if hits:
+            known.append(f"{short(w)} ({hits[0]['reason']})")
+        else:
+            kept_w.append(w)
+    return kept_e, kept_w + notes, known
+
+
 def run_all(project: Path, meta: dict, pages: list[pc.Page], html_path: Path | None = None) -> dict:
-    """돌려주는 값: errors, warns, texts(조립된 쪽에 보이는 글 목록. DOM 을 읽지 못하면 None).
+    """돌려주는 값: errors, warns, known(검사 예외로 뺀 것), texts(조립된 쪽에 보이는 글 목록. DOM 을 읽지 못하면 None).
     글의 검사는 모든 쪽에, 렌더한 쪽의 검사는 배치 파일이 있어 조립된 쪽에만 한다."""
     e1, w1 = check_content(project, meta, pages)
+    w1 += check_brief(project)
     e_lock, w_lock = verify_locks(project)
     built = laid_out(project, pages)
     if len(built) < len(pages):
         w1.append(missing_layout_line([p for p in pages if p not in built]))
+    w1 += check_decisions(project, pages, built)
     e2, w2, texts = [], [], None
     if html_path and html_path.exists():
         secs, w2 = read_dom(html_path)
@@ -510,16 +724,27 @@ def run_all(project: Path, meta: dict, pages: list[pc.Page], html_path: Path | N
             e4, w4 = check_amount(built, secs)
             e2, w2 = e2 + e3 + e4, w2 + w3 + w4
             texts = shown_texts(secs)
-    return {"errors": e1 + e_lock + e2, "warns": w1 + w_lock + w2, "texts": texts}
+            if texts is not None:
+                w2 += check_literal_tags(built, texts)
+    rules, w_exc = load_exceptions(project)
+    errors, warns, known = apply_exceptions(e1 + e_lock + e2, w1 + w_lock + w2 + w_exc, rules)
+    return {"errors": errors, "warns": warns, "known": known, "texts": texts}
+
+
+# 보고의 첫 줄. 스킬을 부르지 않은 세션도 조립 스크립트의 검사 결과는 매번 봤다
+REPORT_HEAD = "이 폴더는 portfolio-maker 스킬로 만든 포트폴리오다. 이 세션이 그 스킬을 부르지 않았으면 고치기 전에 먼저 부른다."
 
 
 def format_report(r: dict) -> str:
-    lines = []
+    lines = [REPORT_HEAD]
     for e in r["errors"]:
         lines.append("오류 " + e.removeprefix("오류 "))
     for w in r["warns"]:
         lines.append("경고 " + w)
-    lines.append(f"검사 끝: 오류 {len(r['errors'])}, 경고 {len(r['warns'])}")
+    known = r.get("known", [])
+    for k in known:
+        lines.append("알고 둔 것 " + k)
+    lines.append(f"검사 끝: 오류 {len(r['errors'])}, 경고 {len(r['warns'])}, 알고 둔 것 {len(known)}")
     return "\n".join(lines)
 
 
