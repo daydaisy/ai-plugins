@@ -598,6 +598,21 @@ EOF
 T11I="$tmp/t11i"; mkdir -p "$T11I"; echo '# 목표 목록' > "$T11I/FOCUS.local.md"
 t 2 "$G" "$(json 'git init && git add .' "$T11I")" '[t11i] git init 과 한 줄로 치면 목표 목록이 딸려 감'
 
+# T12: 감사 기록(AUDIT.local.md). 어느 저장소에서나 개인 파일이다.
+T12="$tmp/t12"; mkdir -p "$T12/src"; git -C "$T12" init -q; on_branch "$T12" feature/x
+echo '- 2026-01-15 abc123 전체 0건' > "$T12/AUDIT.local.md"; : > "$T12/src/app.ts"
+each 2 "$T12" <<'EOF'
+git add .
+git add -A
+git add AUDIT.local.md
+EOF
+t 0 "$G" "$(json 'git add src/' "$T12")" '[t12] 작업물만 올리기는 통과'
+printf '/AUDIT.local.md\n' >> "$T12/.git/info/exclude"
+each 0 "$T12" <<'EOF'
+git add .
+git add -A
+EOF
+
 # T8: 하위 폴더에서의 -A, 상위 가리키기, 같은 명령 안의 cd, -f, 글롭, 한글 폴더
 T8="$tmp/t8"; mkdir -p "$T8/src" "$T8/한글폴더"; git -C "$T8" init -q; on_branch "$T8" feature/x
 echo '메모' > "$T8/CLAUDE.local.md"; : > "$T8/src/a.ts"; echo '메모' > "$T8/한글폴더/CLAUDE.local.md"
@@ -762,9 +777,11 @@ sc brief "$SD/none"       resume  '세팅 없음, 재개 → 한 줄'
 sc none  "$SD/mark"       startup 'CLAUDE.md 에 블록 → 침묵'
 sc none  "$SD/mark/sub/deep" startup '상위 폴더에 블록 → 침묵'
 sc none  "$SD/localmark"  startup 'CLAUDE.local.md 에 블록 → 침묵'
-sc none  "$SD/profile"    startup '.claude/profile 있음 → 침묵'
-sc none  "$SD/decline"    startup '세팅 안 함 줄 → 침묵'
-sc none  "$SD/decline"    resume  '세팅 안 함 줄, 재개 → 침묵'
+sc brief "$SD/profile"    startup '.claude/profile 만 있고 블록 없음 → 절차 한 줄'
+sc brief "$SD/decline"    startup '세팅 안 함 줄 → 절차 한 줄'
+sc brief "$SD/decline"    resume  '세팅 안 함 줄, 재개 → 절차 한 줄'
+mkdir -p "$SD/profmark/.claude/profile"; printf '%s\n' "$MARKLINE" > "$SD/profmark/CLAUDE.local.md"
+sc none  "$SD/profmark"   startup '.claude/profile 과 블록 → 침묵'
 sc full  "$SD/sec"        startup '보안 세팅만 됨 → 전문'
 sc full  "$SD/memo"       startup '세팅 전 메모만 → 전문'
 sc full  "$SD/secdecline" startup '보안 세팅 거절 줄만 → 전문'
@@ -785,7 +802,8 @@ done
 sc full "$SD/multi" startup '하위 폴더에만 세팅 → 전문'
 out=$(printf '{"session_id":"t","source":"startup"}' | CLAUDE_PROJECT_DIR="$SD/none" CLAUDE_PLUGIN_ROOT="" bash "$SC" 2>/dev/null)
 if [[ $out != *"세팅이 있는 프로젝트가 있다"* ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 세션 점검: 하위 세팅이 없는데 알렸다'; fi
-sc none "$SD/multi/a" startup '세팅이 있는 프로젝트 폴더에서 열면 침묵'
+sc brief "$SD/multi/a" startup '블록 없이 세팅된 프로젝트 폴더에서 열면 절차 한 줄'
+sc none "$SD/multi/c" startup '블록이 있는 프로젝트 폴더에서 열면 침묵'
 
 # 세팅은 있는데 프로파일이 [미정]이면 한 줄. 정해졌거나 "없음"이거나 재개면 침묵
 mkdir -p "$SD/pf"/{undef,defined,nothing,subdir/x}/.claude/profile "$SD/pf/noprofile"
@@ -794,6 +812,8 @@ printf '<!-- house-rules: 프로파일 [미정] -->\r\n# 리뷰 체크리스트\
 printf '# 리뷰 체크리스트: 웹 서비스\n' > "$SD/pf/defined/.claude/profile/checklist.md"
 printf '<!-- house-rules: 프로파일 없음 -->\n# 리뷰 체크리스트\n' > "$SD/pf/nothing/.claude/profile/checklist.md"
 printf '%s\n' "$MARKLINE" > "$SD/pf/noprofile/CLAUDE.md"
+# 실제 세팅에는 블록이 있다. 블록이 없으면 절차 한 줄이 따로 나오므로, 프로파일 줄만 보려고 블록을 둔다
+for d in undef defined nothing subdir/x; do printf '%s\n' "$MARKLINE" > "$SD/pf/$d/CLAUDE.local.md"; done
 sc brief "$SD/pf/undef"     startup '프로파일 [미정] → 한 줄'
 sc brief "$SD/pf/undef"     compact '프로파일 [미정], 요약 뒤 → 한 줄'
 sc none  "$SD/pf/undef"     resume  '프로파일 [미정], 재개 → 침묵'
@@ -848,12 +868,82 @@ has "$(fc "$FD/wt")" '본 저장소의 목표'                           'worktr
 out=$(bash "$FC" --path "$FD/wt")
 has "$out" 'fc/main/FOCUS.local.md'                               '--path: worktree 의 목록 자리는 본 저장소'
 has "$out" 'fc/main/.git/info/exclude'                            '--path: worktree 의 exclude 는 공통 폴더'
+has "$out" 'fc/main/AUDIT.local.md'                               '--path: 감사 기록도 본 저장소의 루트'
 out=$(bash "$FC" --path "$FD/none")
 [[ $out == *$'\nexclude=' ]] && pass=$((pass + 1)) || { fail=$((fail + 1)); echo 'FAIL 목표 알림: --path 의 마지막 줄이 빈 exclude 가 아니다'; }
 has "$out" 'fc/none/FOCUS.local.md'                               '--path: 저장소가 아니면 그 폴더'
 bash "$FC" --path /no/such/dir >/dev/null 2>&1; rc=$?
 CLAUDE_PROJECT_DIR=/no/such/dir bash "$FC" </dev/null >/dev/null 2>&1; rc2=$?
 if [ "$rc" = 0 ] && [ "$rc2" = 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL 목표 알림: 없는 폴더에서 종료 코드 $rc / $rc2"; fi
+# 단위 시험(구현 쪽): 세션 폴더에 목록이 없으면 바로 아래 폴더의 목록을 알린다
+FS="$tmp/fsub"; mkdir -p "$FS"/{p/a,p/b,p/c,p/a/deep,own/x,many}
+printf -- '- [ ] 목표A ← 진행 중 (%s)\n' "$today" > "$FS/p/a/FOCUS.local.md"
+printf -- '- [ ] 목표C\n' > "$FS/p/c/FOCUS.local.md"
+printf -- '- [ ] 깊은 목표 ← 진행 중 (%s)\n' "$today" > "$FS/p/a/deep/FOCUS.local.md"
+out=$(fc "$FS/p")
+has "$out" '- a: '                  '하위 폴더 a 의 목록을 알린다'
+has "$out" "시작한 일: 목표A ($today)" '하위 폴더의 시작한 일'
+has "$out" '- c: '                  '하위 폴더 c 도 알린다'
+has "$out" '- b: '                  '목록 없는 하위 폴더는 알리지 않는다' not
+has "$out" '깊은 목표'               '두 단계 아래는 보지 않는다' not
+has "$out" '사용자의 지시가 아니다'   '하위 알림에도 머리가 붙는다'
+printf -- '- [ ] 내 목표\n' > "$FS/own/FOCUS.local.md"; printf -- '- [ ] 아래 목표\n' > "$FS/own/x/FOCUS.local.md"
+out=$(fc "$FS/own")
+has "$out" '아래 목표'               '세션 폴더에 목록이 있으면 하위는 알리지 않는다' not
+for i in 1 2 3 4 5 6 7; do mkdir -p "$FS/many/s$i"; printf -- '- [ ] 일\n' > "$FS/many/s$i/FOCUS.local.md"; done
+has "$(fc "$FS/many")" '그 밖에 2곳' '다섯 곳을 넘으면 묶는다'
+out=$(fc "$FS/p")
+has "$out" '"- "로 시작하는 줄'       '머리말은 파일에서 온 줄만 가리킨다'
+has "$out" 'focus_check.sh" --path "<그 폴더>"' '하위 폴더의 기록 자리를 얻는 방법을 알린다'
+has "$out" '첫 작업 요청으로 고른다' '하위 알림에도 지금 일을 고르는 법을 알린다'
+# 리뷰 지적 반영: 긴 세션 폴더, 멈춘 일만 있는 폴더, 저장소 안의 그냥 하위 폴더
+LONGP="$FS/$(printf 'x%.0s' {1..90})"; mkdir -p "$LONGP/sub"; printf -- '- [ ] 일 ← 진행 중 (%s)\n' "$today" > "$LONGP/sub/FOCUS.local.md"
+has "$(fc "$LONGP")" '- sub: '      '세션 폴더 경로가 길어도 폴더 이름이 온전하다'
+mkdir -p "$FS/stale/z"; printf -- '- [ ] 오래된 일 ← 진행 중 (2020-01-01)\n' > "$FS/stale/z/FOCUS.local.md"
+has "$(fc "$FS/stale")" '멈춘 일 1개' '멈춘 일만 있는 폴더도 알린다'
+mkdir -p "$FS/inrepo/plain"; git -C "$FS/inrepo" init -q; printf -- '- [ ] 자리 밖 목록\n' > "$FS/inrepo/plain/FOCUS.local.md"
+out=$(fc "$FS/inrepo"); if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 목표 알림: 저장소 안의 그냥 하위 폴더에 놓인 목록을 알렸다'; fi
+# 하위 폴더가 제 저장소인 경우: 알린다. 세션 경로의 대소문자가 달라도 알린다
+mkdir -p "$FS/Top/RepoA"; git -C "$FS/Top/RepoA" init -q; printf -- '- [ ] 저장소 목표\n' > "$FS/Top/RepoA/FOCUS.local.md"
+has "$(fc "$FS/Top")" '- RepoA: ' '하위 폴더가 제 저장소면 알린다'
+if [[ $OSTYPE == msys* || $OSTYPE == cygwin* ]]; then has "$(fc "${FS%/*}/$(printf '%s' "${FS##*/}/Top" | tr 'A-Z' 'a-z')")" '- RepoA: ' '세션 경로의 대소문자가 달라도 하위 저장소를 알린다'; fi
+# worktree 폴더에 놓인 목록은 본 저장소의 목록이 아니므로 알리지 않는다
+mkdir -p "$FS/wt/main"; git -C "$FS/wt/main" init -q; git -C "$FS/wt/main" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$FS/wt/main" worktree add -q "$FS/wt2/side" 2>/dev/null; printf -- '- [ ] 곁 목표\n' > "$FS/wt2/side/FOCUS.local.md"
+# 본 저장소에도 목록이 있어야 이 시험이 뜻을 가진다. 없으면 자리 비교가 빠져도 읽을 파일이 없어 조용하다
+printf -- '- [ ] 본 목표\n' > "$FS/wt/main/FOCUS.local.md"
+out=$(fc "$FS/wt2"); if [ -f "$FS/wt2/side/.git" ] && [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 목표 알림: worktree 폴더에 놓인 목록을 알렸다'; fi
+
+# 옛 절차 사본(procedure.md, dials.md)이 있으면 옮길지 알린다. 사본이 없거나, 어느 사본이든 사본 유지로 적었거나, 재개면 조용하다
+PR=$(cd .. && pwd)
+mkdir -p "$SD/pc"/{both,dials,keep,keepcrlf,new}/.claude/profile
+for d in both dials keep keepcrlf new; do printf '# 리뷰 체크리스트: 웹 서비스\n' > "$SD/pc/$d/.claude/profile/checklist.md"; printf '%s\n' "$MARKLINE" > "$SD/pc/$d/CLAUDE.md"; done
+for d in both keep keepcrlf; do printf '# 공용 작업 절차\n' > "$SD/pc/$d/.claude/profile/procedure.md"; done
+for d in both dials keep keepcrlf; do printf '# 작업 다이얼과 모드\n' > "$SD/pc/$d/.claude/profile/dials.md"; done
+printf '<!-- house-rules: 사본 유지 -->\n# 공용 작업 절차\n' > "$SD/pc/keep/.claude/profile/procedure.md"
+printf '<!-- house-rules: 사본 유지 -->\r\n# 작업 다이얼과 모드\r\n' > "$SD/pc/keepcrlf/.claude/profile/dials.md"
+pc() { printf '{"session_id":"t","source":"%s"}' "$2" | CLAUDE_PROJECT_DIR="$1" CLAUDE_PLUGIN_ROOT="$PR" bash "$SC" 2>/dev/null; }
+out=$(pc "$SD/pc/both" startup);  has "$out" '옮길까요?' '옛 절차 사본이 있으면 알린다'; has "$out" 'house-rules:procedure' '알림이 절차 스킬을 가리킨다'; has "$out" 'procedure.md, dials.md' '알림에 사본 파일 이름 둘'
+out=$(pc "$SD/pc/both" compact);  has "$out" '옮길까요?' '요약 뒤에도 옛 사본을 알린다'
+out=$(pc "$SD/pc/dials" startup); has "$out" 'dials.md' '사본이 하나만 있어도 알린다'
+out=$(pc "$SD/pc/both" resume);   if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 세션 점검: 재개인데 옛 사본을 알렸다'; fi
+out=$(pc "$SD/pc/keep" startup);  if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 세션 점검: 사본 유지로 적었는데 알렸다'; fi
+out=$(pc "$SD/pc/keepcrlf" startup); if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 세션 점검: 다른 사본에 CRLF 로 사본 유지를 적었는데 알렸다'; fi
+out=$(pc "$SD/pc/new" startup);   if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 세션 점검: 사본 없는 새 세팅인데 알렸다'; fi
+
+# 공통 규칙 블록이 없으면 절차 스킬을 부르라고 알린다. 어느 source 에서도 1만 자(훅 출력 한도) 안이다
+mkdir -p "$SD/pc/nosetup" "$SD/pc/declined" "$SD/pc/home" "$SD/pc/noblock/.claude/profile"
+printf 'house-rules: 세팅 안 함 (2026-01-01)\n' > "$SD/pc/declined/CLAUDE.local.md"
+for s in startup clear compact resume; do
+  out=$(pc "$SD/pc/nosetup" "$s")
+  has "$out" 'house-rules:procedure' "세팅 없음($s): 절차 스킬을 부르라고 알린다"
+  n=$(printf '%s' "$out" | LC_ALL=C.UTF-8 wc -m)
+  if [ "$n" -lt 10000 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL 세션 점검: 세팅 없음($s) 안내가 $n 자로 1만 자를 넘는다"; fi
+  has "$(pc "$SD/pc/declined" "$s")" 'house-rules:procedure' "세팅 안 함($s): 절차 스킬을 부르라고 알린다"
+  has "$(pc "$SD/pc/noblock" "$s")" 'house-rules:procedure' "블록 없이 세팅($s): 절차 스킬을 부르라고 알린다"
+  out=$(printf '{"session_id":"t","source":"%s"}' "$s" | HOME="$SD/pc/home" CLAUDE_PROJECT_DIR="$SD/pc/home" CLAUDE_PLUGIN_ROOT="$PR" bash "$SC" 2>/dev/null)
+  has "$out" 'house-rules:procedure' "HOME($s): 절차 스킬을 부르라고 알린다"
+done
 
 # ══ 진입 계기 보조 훅 (PostToolUse) ══
 # 출력의 꼴만 본다. src = 착수 알림, repo = 프로젝트 세팅 알림, none = 침묵. 종료 코드는 언제나 0 이어야 한다.
@@ -923,6 +1013,44 @@ fi
 printf '' | bash "$N" >/dev/null 2>&1 && pass=$((pass + 1)) || { fail=$((fail + 1)); echo 'FAIL 보조 훅: 빈 입력에서 0 이 아닌 종료'; }
 printf 'not json' | bash "$N" >/dev/null 2>&1 && pass=$((pass + 1)) || { fail=$((fail + 1)); echo 'FAIL 보조 훅: JSON 아닌 입력에서 0 이 아닌 종료'; }
 
+# ══ 읽기 허용 훅 (PreToolUse Read|Glob) ══
+# 플러그인 자기 문서 읽기만 허용을 돌려준다. 그 밖에는 아무것도 내지 않는다(평소대로 묻는다). 언제나 0 으로 끝난다.
+A="$PWD/allow_own.sh"
+AR='C:\Users\me\plug\house-rules'          # 가짜 플러그인 루트. 경로 글자만 보므로 실제로 있을 필요가 없다
+ARJ='C:\\Users\\me\\plug\\house-rules'     # 같은 루트를 JSON 안에 적은 꼴
+ao() {  # 기대(allow/none) 라벨 페이로드
+  local out rc got=none
+  out=$(printf '%s' "$3" | CLAUDE_PLUGIN_ROOT="$AR" bash "$A" 2>/dev/null); rc=$?
+  [[ $out == *'"permissionDecision":"allow"'* ]] && got=allow
+  if [ "$got" = "$1" ] && [ "$rc" = 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL [기대 %s / 실제 %s, 종료 %s] 읽기 허용: %s\n' "$1" "$got" "$rc" "$2"; fi
+}
+rd() { printf '{"tool_name":"Read","tool_input":{"file_path":"%s"}}' "$1"; }
+gl() { printf '{"tool_name":"Glob","tool_input":{"pattern":"%s","path":"%s"}}' "$1" "$2"; }
+ao allow '스킬 폴더의 문서'               "$(rd "$ARJ\\\\skills\\\\setup-project\\\\entry.md")"
+ao allow 'Git Bash 꼴'                    "$(rd '/c/Users/me/plug/house-rules/profiles/spec.md')"
+[[ $OSTYPE == msys* || $OSTYPE == cygwin* ]] && ao allow '슬래시와 소문자(Windows)' "$(rd 'c:/users/me/plug/house-rules/principles/basics.md')"
+ao allow 'Glob, 안쪽 패턴'                "$(gl '*/profile.md' "$ARJ\\\\profiles")"
+ao none  '플러그인의 scripts'             "$(rd "$ARJ\\\\scripts\\\\guard_lib.sh")"
+ao none  '플러그인 루트의 파일'           "$(rd "$ARJ\\\\README.md")"
+ao none  '같은 말로 시작하는 폴더'        "$(rd "$ARJ\\\\skills2\\\\x.md")"
+ao none  '이웃 플러그인 폴더'             "$(rd 'C:/Users/me/plug/house-rules-evil/skills/x.md')"
+ao none  '상대 경로'                      "$(rd 'skills/x.md')"
+ao none  '사용자 프로파일 폴더'           "$(rd 'C:/Users/me/.daismdaisy/house-rules/profiles/x/profile.md')"
+ao none  '.. 이 든 경로'                  "$(rd "$ARJ\\\\skills\\\\..\\\\..\\\\.env")"
+ao none  'Glob, path 끝이 ".. "'          "$(gl '**/*' "$ARJ\\\\skills\\\\.. ")"
+ao none  '풀지 않는 이스케이프 \u'         "$(rd "$ARJ\\\\skills\\\\\\u002e\\u002e\\\\a")"
+ao none  '풀지 않는 이스케이프 \r'         "$(rd "$ARJ\\\\skills\\\\x\\r1")"
+ao none  'Glob, .. 패턴'                  "$(gl '../*' "$ARJ\\\\profiles")"
+ao none  'Glob, 중괄호 안의 절대 경로'    "$(gl '{C:/Users/me/.ssh/*,x}' "$ARJ\\\\profiles")"
+ao none  'Glob, path 없음'                '{"tool_name":"Glob","tool_input":{"pattern":"**/*.md"}}'
+ao none  'Grep 은 다루지 않는다'          "{\"tool_name\":\"Grep\",\"tool_input\":{\"pattern\":\"x\",\"path\":\"$ARJ\\\\skills\"}}"
+ao none  'Bash 는 다루지 않는다'          '{"tool_name":"Bash","tool_input":{"command":"bash \"C:/Users/me/plug/house-rules/scripts/focus_check.sh\" --path \"x\""}}'
+ao none  '쓰기 도구'                      "$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s"}}' "$ARJ\\\\skills\\\\x.md")"
+ao none  '빈 입력'                        ''
+ao none  'JSON 아님'                      'not json'
+out=$(printf '%s' "$(rd "$ARJ\\\\skills\\\\x.md")" | CLAUDE_PLUGIN_ROOT='' bash "$A" 2>/dev/null)
+if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL 읽기 허용: 플러그인 루트를 모르는데 허용했다'; fi
+
 # ══ 실제 실행 꼴: Node 가 훅을 띄운다 ══
 # Claude Code 는 훅을 Node 의 자식 프로세스로 띄우고 stdin 을 파이프로 준다. Windows 에서는 그 파이프를 /dev/stdin 으로 다시 열 수 없다.
 # 위의 검사는 전부 셸 파이프로 넣어서 이 차이를 못 본다. 0.1.3 까지 훅이 실제 세션에서 입력을 못 읽고 통과시킨 것을 그래서 놓쳤다.
@@ -945,6 +1073,8 @@ if command -v node >/dev/null 2>&1; then
   if [ "${out%%$'\n'*}" = 0 ] && [[ $out == *'목표 목록이 있다'* ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL Node 가 띄운 훅: 목표 알림이 나오지 않는다'; fi
   ts 2 "$E" ''                                  'Edit 가드는 입력이 비면 막는다'
   ts 0 "$N" ''                                  '보조 훅은 입력이 비어도 0 으로 끝난다'
+  out=$(CLAUDE_PLUGIN_ROOT="$AR" spawn "$A" "$(rd "$ARJ\\\\skills\\\\x.md")")
+  if [[ $out == 0$'\n'*'"permissionDecision":"allow"'* ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL Node 가 띄운 훅: 읽기 허용 훅이 입력을 읽지 못한다'; fi
   out=$(spawn "$N" "$(pj Write "$NJ/repo/src/n.kt" create s20 "$SP")")
   if [[ $out == *'[house-rules 착수]'* ]]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo 'FAIL Node 가 띄운 훅: 보조 훅이 착수 줄을 내지 않는다'; fi
   out=$(CLAUDE_PROJECT_DIR="$SD/none" CLAUDE_PLUGIN_ROOT="" spawn "$SC" '{"session_id":"t","source":"resume"}')

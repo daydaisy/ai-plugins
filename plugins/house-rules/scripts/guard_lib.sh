@@ -76,7 +76,7 @@ harness_state() {
 }
 
 # 어느 저장소에서나 개인 파일인 것. 커밋에 들어가면 안 된다. 목표 목록(focus 스킬)도 여기다. 커밋하면 브랜치마다 목록이 갈라지고, 남이 클론하면 그 사람 세션에 내 목표가 들어간다.
-HARNESS_LOCAL_ALWAYS='(^|[/\\])(CLAUDE\.local\.md|\.claude[/\\]settings\.local\.json|FOCUS(\.done)?\.local\.md)$'
+HARNESS_LOCAL_ALWAYS='(^|[/\\])(CLAUDE\.local\.md|\.claude[/\\]settings\.local\.json|(FOCUS(\.done)?|AUDIT)\.local\.md)$'
 # 세팅을 CLAUDE.local.md 에 둔 저장소(팀 저장소)에서만 개인 파일인 것.
 HARNESS_LOCAL_TEAM='(^|[/\\])\.claude[/\\](profile(\.old-[^/\\]*)?[/\\].*|guard\.conf)$'
 

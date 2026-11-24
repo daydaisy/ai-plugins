@@ -4,7 +4,7 @@
 
 세팅은 따로 묻지 않는다. 사용자가 본격적인 일을 시작하는 순간에, 그 일의 계획 메시지에 서너 줄을 실어 같은 승인으로 끝낸다.
 
-이 경로는 이 파일만 읽으면 따라갈 수 있다. 채워 쓰는 원본은 둘이다. `templates/project-claude.md`와 `principles/basics.md`의 블록. 복사하는 원본은 넷이다. `principles/dials.md`, `principles/procedure.md`, `templates/guard.conf`, `templates/checklist-stub.md`. 경로는 플러그인 루트 아래다. 플러그인 루트는 이 파일이 있는 폴더에서 두 단계 위다. 기본 프로파일은 그 아래 `profiles/<이름>/`에 있다. `_template`은 프로파일이 아니다. 사용자가 만든 프로파일은 `~/.daismdaisy/house-rules/profiles/`에 있다(전에 만든 것은 `~/.claude/plugins/data/house-rules-*/profiles/`나 옛 이름 `profile-harness-*/profiles/`에 있을 수 있다). `SKILL.md`의 나머지와 `spec.md`는 읽지 않아도 된다.
+이 경로는 이 파일만 읽으면 따라갈 수 있다. 채워 쓰는 원본은 둘이다. `templates/project-claude.md`와 `principles/basics.md`의 블록. 복사하는 원본은 둘이다. `templates/guard.conf`, `templates/checklist-stub.md`. 절차와 모드의 뜻은 복사하지 않는다. 작업 세션이 `house-rules:procedure` 스킬로 읽는다. 경로는 플러그인 루트 아래다. 플러그인 루트는 이 파일이 있는 폴더에서 두 단계 위다. 기본 프로파일은 그 아래 `profiles/<이름>/`에 있다. `_template`은 프로파일이 아니다. 사용자가 만든 프로파일은 `~/.daismdaisy/house-rules/profiles/`에 있다(전에 만든 것은 `~/.claude/plugins/data/house-rules-*/profiles/`나 옛 이름 `profile-harness-*/profiles/`에 있을 수 있다). `SKILL.md`의 나머지와 `spec.md`는 읽지 않아도 된다.
 
 ## 전제
 
@@ -13,7 +13,7 @@
 - 쓰려는 파일이 있는 폴더와 그 상위 폴더에 세팅이 없다. 세팅은 `.claude/profile/` 폴더, 또는 `CLAUDE.md`·`CLAUDE.local.md`의 "공통 규칙 (house-rules)" 절이다.
 - 같은 길의 `CLAUDE.md`·`CLAUDE.local.md`에 `house-rules: 세팅 안 함` 줄이 없다.
 
-세션 폴더가 아니라 **파일의 폴더**에서 올라가며 본다. 세팅을 프로젝트별로 잡았으면 세션 폴더에는 없고 그 프로젝트 폴더에만 있다(아래 "자리"). 그런 폴더의 일이면 계기가 아니다. 그 폴더의 규칙 문서와 `.claude/profile/procedure.md`를 읽고 그대로 한다.
+세션 폴더가 아니라 **파일의 폴더**에서 올라가며 본다. 세팅을 프로젝트별로 잡았으면 세션 폴더에는 없고 그 프로젝트 폴더에만 있다(아래 "자리"). 그런 폴더의 일이면 계기가 아니다. 그 폴더의 규칙 문서를 읽고 그대로 한다.
 
 판정하는 때는 사용자의 말이 아니라 **AI 자신의 다음 행동**이다. 계획 메시지를 쓰려는 순간과 파일을 쓰기 직전에 "이것이 계기인가"를 본다.
 
@@ -128,8 +128,7 @@ git을 새로 만들거나, 브랜치를 만들거나, 자동 커밋을 켜는 �
 | 만드는 것 | 원본 | 내용 |
 | --- | --- | --- |
 | 규칙 문서. `CLAUDE.md` 또는 `CLAUDE.local.md` | `templates/project-claude.md`, `principles/basics.md`의 블록 | 아는 칸만 채운다. 공통 규칙 블록은 **반드시** 넣는다. 블록이 없는 문서는 만들지 않는다. 머리의 주석은 지운다 |
-| `.claude/profile/dials.md`, `procedure.md` | `principles/dials.md`, `principles/procedure.md` | 그대로 복사한다 |
-| `.claude/profile/`의 나머지 | 정해진 프로파일의 폴더 | 프로파일 폴더의 파일을 복사한다. 그 안의 `templates/`는 넣지 않고, 안의 파일을 프로젝트의 같은 상대 경로에 둔다. `{{자리}}`는 답이 없으면 `[미정]`. 프로파일이 `[미정]`이면 `templates/checklist-stub.md`를 `checklist.md`로 복사한다 |
+| `.claude/profile/` | 정해진 프로파일의 폴더 | 프로파일 폴더의 파일을 복사한다. 그 안의 `templates/`는 넣지 않고, 안의 파일을 프로젝트의 같은 상대 경로에 둔다. `{{자리}}`는 답이 없으면 `[미정]`. 프로파일이 `[미정]`이면 `templates/checklist-stub.md`를 `checklist.md`로 복사한다 |
 | `.claude/guard.conf` | `templates/guard.conf` | 아래 "보호 브랜치". 프로파일이 정해졌으면 `PROTECTED_EXT`에 `protected.files`의 확장자만 세로줄로 이어 넣는다(`*.lock`이면 `lock`) |
 | git 제외 | | 팀 저장소면 `.git/info/exclude`에 `CLAUDE.local.md`, `**/.claude/profile/`, `**/.claude/profile.old-*/`, `**/.claude/guard.conf`, `**/.claude/settings.local.json`. 앞의 `**/`가 있어야 세팅을 둔 폴더가 저장소의 하위 폴더일 때도 듣는다. 팀이 공용으로 쓰기로 한 저장소는 `.claude/profile/`과 `guard.conf` 줄을 적지 않는다 |
 
@@ -146,9 +145,9 @@ git을 새로 만들거나, 브랜치를 만들거나, 자동 커밋을 켜는 �
 | 모드 | 표준 `[제안]`. 세팅 전 메모가 있으면 그 값 |
 | 도구와 환경 | 아래 "개발 스펙" |
 
-프로파일이 `[미정]`이면 규칙 문서의 프로파일 절은 "`[미정]`. 작업 절차는 `.claude/profile/procedure.md` 기본대로 한다"로 쓰고, 결과물·작업 루프·끝 조건·자율 범위·못 하는 것·보호·참고는 `[미정]`으로 둔다.
+프로파일이 `[미정]`이면 규칙 문서의 프로파일 절은 "`[미정]`. 작업 절차는 `house-rules:procedure` 스킬의 기본대로 한다"로 쓰고, 결과물·작업 루프·끝 조건·자율 범위·못 하는 것·보호·참고는 `[미정]`으로 둔다.
 
-만든 뒤 블록과 `procedure.md`, `checklist.md`를 바로 읽고 이 세션부터 따른다. 보고에는 네 칸을 한 줄로 적는다.
+만든 뒤 블록과 `checklist.md`를 바로 읽고, 절차 스킬을 이 세션에서 아직 부르지 않았으면 부른다. 이 세션부터 따른다. 보고에는 네 칸을 한 줄로 적는다.
 
 ## 개발 스펙
 
@@ -161,7 +160,7 @@ git을 새로 만들거나, 브랜치를 만들거나, 자동 커밋을 켜는 �
 | 언어와 프레임워크 | 매니페스트, 빌드 파일 |
 | 대상 플랫폼과 지원 범위 | 빌드 설정, README |
 | 빌드·실행 명령 | 매니페스트의 스크립트, 빌드 래퍼, README |
-| 테스트 도구와 명령 | 같은 곳, 테스트 폴더 |
+| 테스트 도구와 명령, 독립 시험의 자리 | 같은 곳, 테스트 폴더. 독립 시험을 둘 폴더가 따로 없으면 `[제안]`으로 정한다 |
 | 의존성 설치 명령 | 잠금 파일의 종류 |
 | 버전의 정본 | 버전이 적힌 파일의 경로 |
 

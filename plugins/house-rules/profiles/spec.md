@@ -37,7 +37,7 @@ profiles/<id>/
 
 ### frontmatter
 
-키는 영문, 값은 한국어다. 다이얼의 영문 키와 모드 이름은 `principles/dials.md`에 있는 것을 그대로 쓴다.
+키는 영문, 값은 한국어다. 다이얼의 영문 키와 모드 이름은 `house-rules:procedure` 스킬의 "모드와 다이얼"에 있는 것을 그대로 쓴다.
 
 ```yaml
 ---
@@ -66,7 +66,7 @@ autonomy:
 | `name` | 필수 | 사람에게 보이는 이름 | 세팅 스킬의 선택 목록 |
 | `description` | 필수 | 한 줄. 이 프로파일이 맞는 프로젝트가 어떤 것인지 | 세팅 스킬의 선택 목록 |
 | `mode` | 필수 | 자동 / 표준 / 엄격 | `CLAUDE.md` 설정표 |
-| `dials` | 선택 | 모드와 다른 다이얼만. 키는 `dials.md`의 영문 키, 값은 한국어. 비우면 모드 그대로 | `CLAUDE.md` 설정표 |
+| `dials` | 선택 | 모드와 다른 다이얼만. 키는 `house-rules:procedure` 스킬 "모드와 다이얼"의 영문 키, 값은 한국어. 비우면 모드 그대로 | `CLAUDE.md` 설정표 |
 | `protected.files` | 선택 | 텍스트로 고치면 안 되는 파일 패턴 | 훅 설정, `CLAUDE.md` |
 | `protected.data` | 선택 | 지우거나 덮어쓰면 안 되는 것. 글로 적는다 | `CLAUDE.md` |
 | `autonomy` | 선택 | 묻지 않고 해도 되는 행동. 행동 단위로 | 자율 범위 다이얼 |
@@ -104,7 +104,7 @@ autonomy:
 
 "왜 틀린 것인가"를 비우지 않는다. 이유가 없는 항목은 취향이고, 리뷰어는 취향을 지적하지 않는다.
 
-모든 프로파일에 공통인 항목은 적지 않는다. 정본은 `principles/procedure.md`의 "리뷰" 절에 있고, `agents/review.md`가 그것을 가진다.
+모든 프로파일에 공통인 항목은 적지 않는다. 정본은 `house-rules:procedure` 스킬의 리뷰 단계에 있고, `agents/review.md`가 그것을 가진다.
 
 ## templates/
 
@@ -152,7 +152,7 @@ frontmatter의 `autonomy`는 `CLAUDE.md`의 "묻지 않고 해도 되는 것" �
 - `id`가 영문 소문자와 하이픈만이고, 폴더 이름과 같고, 다른 프로파일과 겹치지 않는다
 - 필수 여섯이 채워져 있고 `[미정]`이 아니다
 - `mode`가 자동, 표준, 엄격 중 하나다
-- `dials`의 키가 `principles/dials.md`의 영문 키이고, 값이 그 다이얼의 단계 중 하나다
+- `dials`의 키가 `house-rules:procedure` 스킬 "모드와 다이얼"의 영문 키이고, 값이 그 다이얼의 단계 중 하나다
 - `autonomy`에 고정 규칙에 걸리는 행동이 없다
 - 선택 절이 비어 있지 않다. 내용이 없으면 `[미정]`이 적혀 있다
 - 절의 순서가 규격과 같다

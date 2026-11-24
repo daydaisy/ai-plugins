@@ -36,6 +36,16 @@
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/guard_edit.sh\""
           }
         ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/scripts/allow_own.sh\""
+          }
+        ]
       }
     ],
     "PostToolUse": [

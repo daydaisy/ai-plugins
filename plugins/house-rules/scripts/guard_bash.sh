@@ -574,7 +574,7 @@ check_segment() {
         secret_arg "$t" && block "비밀 파일을 저장소에 넣지 않습니다. .gitignore 에 올리고 사용자에게 알리세요."
         abase=$b; [[ $t =~ ^(/|[A-Za-z]:) ]] && abase=""
         if is_harness_local "${t//[*?]/}" "$abase"; then
-          git -C "$b" ls-files --error-unmatch -- "$t" >/dev/null 2>&1 || block "'$t' 는 개인 파일(세팅이나 목표 목록)입니다. 개인 파일은 저장소에 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
+          git -C "$b" ls-files --error-unmatch -- "$t" >/dev/null 2>&1 || block "'$t' 는 개인 파일(세팅이나 개인 기록)입니다. 개인 파일은 저장소에 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
         fi
         [[ $t == ..* || $t == :* ]] && wide=1
         addargs+=("$t"); npath=$((npath + 1))
@@ -590,14 +590,14 @@ check_segment() {
         # 같은 명령에서 git init 을 하고 기준 폴더가 아직 저장소가 아니면 git 에 물을 수 없다. 디스크에 있는 고정 이름을 목록에 넣는다.
         if [ "$inited" = 1 ] && [ "$cd_frozen" != 2 ] && ! git -C "$b" rev-parse --git-dir >/dev/null 2>&1; then
           norepo=1
-          for p in CLAUDE.local.md .claude/settings.local.json .claude/guard.conf .claude/profile/ FOCUS.local.md FOCUS.done.local.md; do
+          for p in CLAUDE.local.md .claude/settings.local.json .claude/guard.conf .claude/profile/ FOCUS.local.md FOCUS.done.local.md AUDIT.local.md; do
             [ -e "$b/$p" ] && listed+=$'\n'$p
           done
         fi
         while IFS= read -r p; do
           [ -z "$p" ] && continue
           if is_secret "$p"; then why=secret
-          elif [[ $p != *[Cc][Ll][Aa][Uu][Dd][Ee]* && $b != *.[Cc][Ll][Aa][Uu][Dd][Ee]* && $p != *[Ff][Oo][Cc][Uu][Ss]* ]]; then continue   # 개인 파일의 정규식은 경로나 기준 폴더에 claude 가 있거나, 경로에 focus 가 있어야 맞는다
+          elif [[ $p != *[Cc][Ll][Aa][Uu][Dd][Ee]* && $b != *.[Cc][Ll][Aa][Uu][Dd][Ee]* && $p != *[Ff][Oo][Cc][Uu][Ss]* && $p != *[Aa][Uu][Dd][Ii][Tt]* ]]; then continue   # 개인 파일의 정규식은 경로나 기준 폴더에 claude 가 있거나, 경로에 focus 나 audit 가 있어야 맞는다
           elif is_harness_local "$p" "$b" || is_harness_local "$b/$p" ""; then why=local
           else continue; fi
           for t in "${addargs[@]}"; do
@@ -605,12 +605,12 @@ check_segment() {
             if [[ $t == :* ]] || { { [ "$t" = . ] || [ "$t" = "*" ] || [ -z "$t" ]; } && [[ $p != ../* ]]; } || [ "$p" = "$t" ] || [[ $p == "$t"/* ]] || { [[ $t == *[\*\?\[]* ]] && { [[ $p == $t ]] || [[ $p == $t/* ]]; }; }; then
               if [ "$force" = 1 ]; then
                 [ "$why" = secret ] && block "'$p' 는 비밀 파일입니다. '-f' 로 무시 목록을 건너뛰어 올리지 않습니다."
-                block "'$p' 는 개인 파일(세팅이나 목표 목록)입니다. '-f' 로 무시 목록을 건너뛰어 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
+                block "'$p' 는 개인 파일(세팅이나 개인 기록)입니다. '-f' 로 무시 목록을 건너뛰어 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
               fi
               [ "$why" = secret ] && block "'$p' 가 .gitignore 에 없어 'git add' 에 딸려 들어갑니다. 먼저 .gitignore 에 올리세요. secure-setup 스킬이 합니다."
-              [ "$norepo" = 1 ] && block "'$p' 는 개인 파일(세팅이나 목표 목록)인데 저장소가 아직 없어 git 이 무시하는지 확인할 수 없습니다. 'git init' 만 먼저 실행하고, .git/info/exclude 에 적은 뒤 'git add' 를 따로 하세요."
+              [ "$norepo" = 1 ] && block "'$p' 는 개인 파일(세팅이나 개인 기록)인데 저장소가 아직 없어 git 이 무시하는지 확인할 수 없습니다. 'git init' 만 먼저 실행하고, .git/info/exclude 에 적은 뒤 'git add' 를 따로 하세요."
               local fp; fp=$(git -c core.quotePath=false -C "$b" ls-files --full-name --others --exclude-standard -- "$p" 2>/dev/null)   # exclude 의 패턴은 저장소 최상위 기준이다
-              block "'$p' 는 개인 파일(세팅이나 목표 목록)인데 git 이 무시하지 않아 'git add' 에 딸려 들어갑니다. exclude 파일('git rev-parse --git-path info/exclude' 가 알려 주는 곳. 보통 .git/info/exclude)에 '${fp:+/}${fp:-$p}' 를 적고 다시 하세요. 개인 파일은 저장소에 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
+              block "'$p' 는 개인 파일(세팅이나 개인 기록)인데 git 이 무시하지 않아 'git add' 에 딸려 들어갑니다. exclude 파일('git rev-parse --git-path info/exclude' 가 알려 주는 곳. 보통 .git/info/exclude)에 '${fp:+/}${fp:-$p}' 를 적고 다시 하세요. 개인 파일은 저장소에 올리지 않습니다. 일부러 올리려면 사용자가 직접 하게 하세요."
             fi
           done
         done <<< "$listed"
