@@ -1,4 +1,5 @@
 """content/NN.md 파일을 읽어 쪽 자료로 만든다. build.py와 check.py가 같이 쓴다.
+analysis.md 머리 키에서 지원자 정보와 쪽 크기(비율)도 읽는다. 쪽 크기는 export_pptx.py도 여기서 읽는다.
 
 파일 꼴 (references/files.md):
   --- 머리 (키: 값) ---
@@ -56,6 +57,56 @@ def applicant_info(meta: dict) -> dict:
     info["hiring"] = is_yes(meta.get("채용"))
     info["cover_phone"] = is_yes(meta.get("표지전화"))
     return info
+
+
+# 쪽 비율. 값은 analysis.md 머리 키 '비율'에 적는다(references/files.md)
+RATIO_KEY = "비율"
+# OOXML 의 길이 단위(EMU). 쪽 크기를 정수로 담아 PowerPoint 기본 크기와 반올림 없이 같게 한다
+EMU_PER_MM = 36000
+EMU_PER_INCH = 914400
+
+
+def _mm(v: float) -> int:
+    return round(v * EMU_PER_MM)
+
+
+def _inch(v: float) -> int:
+    return round(v * EMU_PER_INCH)
+
+
+# 비율 이름 → 쪽의 (가로, 세로) EMU. build.py(쪽, PDF, PNG), check.py, export_pptx.py(슬라이드)가 이 표만 읽는다.
+# 비율을 더하려면 한 줄을 더한다
+PAGE_SIZES = {
+    "A4": (_mm(297), _mm(210)),  # A4 가로
+    "16:9": (_inch(40 / 3), _inch(7.5)),  # PowerPoint 와이드스크린 기본 크기 13⅓in × 7.5in
+}
+DEFAULT_RATIO = "A4"  # '비율' 키가 없거나 비었을 때. 이 키가 생기기 전의 프로젝트가 전과 같이 조립된다
+
+
+@dataclass(frozen=True)
+class PageSize:
+    """쪽 하나의 크기. ratio 는 PAGE_SIZES 의 이름, 길이는 EMU."""
+    ratio: str
+    width_emu: int
+    height_emu: int
+
+    @property
+    def width_mm(self) -> float:
+        return self.width_emu / EMU_PER_MM
+
+    @property
+    def height_mm(self) -> float:
+        return self.height_emu / EMU_PER_MM
+
+
+def page_size(meta: dict) -> PageSize:
+    """analysis.md 머리 키 '비율'로 정한 쪽 크기. 앞뒤 공백과 대소문자는 가리지 않는다.
+    PAGE_SIZES 에 없는 값이면 ValueError 다. 문구는 그대로 오류 보고에 쓴다."""
+    raw = str(meta.get(RATIO_KEY) or "").strip()
+    name = next((k for k in PAGE_SIZES if k.casefold() == raw.casefold()), None) if raw else DEFAULT_RATIO
+    if name is None:
+        raise ValueError(f"analysis.md: 모르는 {RATIO_KEY} '{raw}'. {', '.join(PAGE_SIZES)} 가운데 하나를 적는다. 키를 빼면 {DEFAULT_RATIO}다")
+    return PageSize(name, *PAGE_SIZES[name])
 
 
 @dataclass
@@ -183,6 +234,12 @@ def parse_page(path: Path) -> Page:
 def parse_doc(path: Path) -> Page:
     """analysis.md 같은 문서. 머리와 ## 절."""
     return parse_page(path)
+
+
+def analysis_meta(project: Path) -> dict:
+    """프로젝트 analysis.md 의 머리 키. 파일이 없으면 빈 dict."""
+    path = project / "analysis.md"
+    return dict(parse_doc(path).meta) if path.exists() else {}
 
 
 def items(raw: str) -> list[dict]:

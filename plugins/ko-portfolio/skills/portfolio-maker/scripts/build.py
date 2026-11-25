@@ -10,6 +10,7 @@
   --compare=NN  NN쪽의 지금 배치와 시안(layout/NN.b.html.j2)을 나란히 놓은 render/compare_NN.png 를 만든다 (pymupdf 필요)
   --force 잠긴 파일이 바뀌어도 만든다 (검사 보고에는 남는다)
 
+쪽 크기는 analysis.md 의 '비율:'(pfcontent.py 의 PAGE_SIZES)을 따른다. 위의 결과물이 모두 같은 크기다. 모르는 값이면 아무것도 만들지 않는다.
 스킬에는 쪽 템플릿이 없다. 모양은 프로젝트의 master.css, 쪽 배치는 프로젝트의 layout/NN.html.j2 에 있다.
 세션은 이 스크립트를 고치지 않는다.
 """
@@ -127,8 +128,7 @@ def build_page(p: pc.Page, meta: dict, base: Path) -> dict:
 
 
 def load_project(project: Path):
-    analysis = pc.parse_doc(project / "analysis.md") if (project / "analysis.md").exists() else pc.Page(project, {}, {})
-    meta = dict(analysis.meta)
+    meta = pc.analysis_meta(project)
     pages = [pc.parse_page(f) for f in sorted((project / "content").glob("*.md"))]
     return meta, pages
 
@@ -152,12 +152,18 @@ def facts_for(page: dict, word: str) -> list[dict]:
     return [f for f in page.get("fact_items", []) if word in f.get("form", "")]
 
 
-def css_of(project: Path) -> dict:
+def page_css(size: pc.PageSize) -> str:
+    """쪽 크기의 CSS. @page 는 인쇄할 종이이고, --page-w 와 --page-h 는 base.css 의 .page 가 쓴다."""
+    w, h = f"{size.width_mm}mm", f"{size.height_mm}mm"
+    return f"@page{{size:{w} {h}}}\n:root{{--page-w:{w};--page-h:{h}}}\n"
+
+
+def css_of(project: Path, meta: dict) -> dict:
     tokens = project / "tokens.css"
     master = project / "master.css"
     return {
         "tokens_css": tokens.read_text("utf-8-sig") if tokens.exists() else (TEMPLATES / "tokens.sample.css").read_text("utf-8-sig"),
-        "base_css": (TEMPLATES / "base.css").read_text("utf-8-sig"),
+        "base_css": page_css(pc.page_size(meta)) + (TEMPLATES / "base.css").read_text("utf-8-sig"),
         "master_css": master.read_text("utf-8-sig") if master.exists() else "",
     }
 
@@ -168,7 +174,7 @@ def render_built(project: Path, meta: dict, built: list[dict], total: int) -> st
     # applicant: 채용 문서면 모든 쪽의 레이아웃이 쓰는 지원자 정보(꼬리말의 이메일 같은 것). 아니면 None 이다.
     # 전역에 두어 import 한 조각(layout/_이름.html.j2)의 매크로 안에서도 보인다
     env.globals["applicant"] = info if info["hiring"] else None
-    ctx = {"meta": meta, "pages": built, "total": total, **css_of(project)}
+    ctx = {"meta": meta, "pages": built, "total": total, **css_of(project, meta)}
     return env.get_template("base.html.j2").render(**ctx)
 
 
@@ -292,7 +298,7 @@ def _num(v: str) -> float:
 def sheet_html(project: Path, meta: dict) -> str:
     """master.css 와 tokens.css 의 변수를 한 장에 펼친다. 글자 단계는 그 크기로, 간격은 막대로, 색은 견본으로.
     세션과 사용자가 마스터를 한눈에 보는 용도다. 구도의 견본이 아니다."""
-    css = css_of(project)
+    css = css_of(project, meta)
     tvars = dict(VAR_RE.findall(css["tokens_css"]))
     mvars = dict(VAR_RE.findall(css["master_css"]))
     fs = sorted([(k, v) for k, v in mvars.items() if k.startswith("--fs")], key=lambda kv: -_num(kv[1]))
@@ -361,6 +367,12 @@ def main(argv: list[str]) -> int:
         return 2
     project = Path(args[0]).resolve()
     meta, pages = load_project(project)
+    try:
+        pc.page_size(meta)
+    except ValueError as e:
+        print(f"오류 {e}")
+        print("쪽 크기를 정하지 못해 아무것도 만들지 않았다.")
+        return 3
 
     if "--sheet" in flags:
         sheet = project / "master_sheet.html"

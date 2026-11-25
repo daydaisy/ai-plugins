@@ -207,6 +207,10 @@ def check_content(project: Path, meta: dict, pages: list[pc.Page]) -> tuple[list
     e_ap, w_ap = check_applicant_keys(meta, pages)
     errors += e_ap
     warns += w_ap
+    try:
+        pc.page_size(meta)
+    except ValueError as e:
+        errors.append(str(e))
     # 옛 형식에서는 그림이 '## 그림' 칸에 있다. 사실 형식은 자료가 쪽 배치 파일에서 그려지므로 렌더한 쪽의 면적으로 본다(check_amount)
     old = [p for p in pages[1:3] if not p.fact_format]
     if len(old) == 2 and all(not pc.figure(p.sec("그림", "주인"), project) for p in old):

@@ -6,6 +6,7 @@
 
 HTML 이 정본이고 pptx 는 내보내기다. portfolio.html 에 측정 스크립트를 덧붙인 사본(_export.html)을 Edge 헤드리스로 열어
 요소마다의 자리·크기·서체·색을 JSON 으로 읽고, python-pptx 로 같은 자리에 글 상자·사각형·선·그림을 놓는다.
+슬라이드 크기는 쪽 크기와 같다. analysis.md 의 '비율:'을 pfcontent.page_size 로 읽는다.
 사용자가 PowerPoint 에서 손으로 마무리하는 용도라 표도 PowerPoint 표가 아니라 칸마다 글 상자와 선으로 푼다.
 테마 색과 테마 글꼴은 tokens.css 에서, 마스터의 글자 스타일은 master.css 의 제목과 본문에서 온다. 쪽 유형마다 레이아웃이 하나다.
 쪽 배치 파일이 요소에 data-pptx-memo="…" 를 붙였으면 그 자리에 노란 손질 메모 상자를 두고 슬라이드 노트에도 적는다.
@@ -31,8 +32,8 @@ if hasattr(sys.stdout, "reconfigure"):
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import edge  # noqa: E402
+import pfcontent as pc  # noqa: E402
 
-PAGE_W_MM, PAGE_H_MM = 297.0, 210.0
 # PowerPoint 는 줄 간격을 '정확히 N pt'로 주면 CSS 처럼 남는 행간을 글자 위아래에 반씩 둔다(시험 문서에서
 # 기준선을 재어 확인. 글자 크기의 ±0.06em 안에서 맞는다). 첫 줄 글자의 자리에서 윗 행간만큼 올려 상자의 위를 잡는다.
 LEAD_ABOVE = 0.5
@@ -73,7 +74,7 @@ FRAME_PAGENO = "pageno"  # 쪽번호 숫자. 슬라이드 번호 필드가 된�
 OTHER_TYPE = "쪽"  # 유형을 모르는 쪽이 쓰는 레이아웃 이름
 
 # 쪽마다 요소를 훑어 JSON 을 <script id="pptx-data"> 에 넣는다. 좌표는 쪽 왼쪽 위 기준 mm, 글자 크기는 pt.
-# window.PF_EXPORT 는 measure() 가 앞에 넣는다. 추적할 색 변수와 서체 변수 목록이다.
+# window.PF_EXPORT 는 measure() 가 앞에 넣는다. 추적할 색 변수와 서체 변수 목록, 쪽 가로(pageW, mm)다.
 MEASURE_JS = r"""
 <script>
 addEventListener('load',async()=>{
@@ -164,7 +165,7 @@ addEventListener('load',async()=>{
 
   const pages=[];
   document.querySelectorAll('.page').forEach(pg=>{
-    const pr=pg.getBoundingClientRect(); const S=297/pr.width;
+    const pr=pg.getBoundingClientRect(); const S=PF.pageW/pr.width;
     const X=x=>+((x-pr.left)*S).toFixed(3), Y=y=>+((y-pr.top)*S).toFixed(3), L=v=>+(v*S).toFixed(3);
     const pcs=getComputedStyle(pg);
     const paper=rgb(pcs.backgroundColor);
@@ -325,7 +326,7 @@ addEventListener('load',async()=>{
     pg.querySelectorAll('[data-pptx-memo]').forEach(el=>{ const t=(el.getAttribute('data-pptx-memo')||'').trim(); if(!t)return;
       const r=el.getBoundingClientRect(); memos.push({t,n:name(el),x:X(r.left),y:Y(r.top),w:L(r.width),h:L(r.height)}); });
     const pad=[pcs.paddingTop,pcs.paddingRight,pcs.paddingBottom,pcs.paddingLeft].map(v=>L(px(v)));
-    pages.push({w:297,h:+(pr.height*S).toFixed(2),bg:paper,bgv:VI(pg).bg||null,pad,items,memos});
+    pages.push({w:PF.pageW,h:+(pr.height*S).toFixed(2),bg:paper,bgv:VI(pg).bg||null,pad,items,memos});
   });
   // 마스터의 글자 스타일. 제목은 쪽의 h1 가운데 가장 흔한 크기, 본문은 body 의 꼴(master.css 가 body 에 본문 꼴을 준다)
   const styleOf=el=>{ const cs=getComputedStyle(el); return Object.assign(runStyle(cs,VI(el)),{lh:+(lineH(cs)/px(cs.fontSize)).toFixed(3)}); };
@@ -344,7 +345,15 @@ addEventListener('load',async()=>{
 
 # ── 측정 ──────────────────────────────────────────────────────────────────────
 
-def measure(project: Path) -> dict:
+def page_size(project: Path) -> pc.PageSize:
+    """analysis.md 의 '비율:' 로 정한 쪽 크기. 모르는 비율이면 멈춘다."""
+    try:
+        return pc.page_size(pc.analysis_meta(project))
+    except ValueError as e:
+        raise SystemExit(f"오류: {e}") from None
+
+
+def measure(project: Path, size: pc.PageSize) -> dict:
     """portfolio.html 에 측정 스크립트를 덧붙인 사본을 Edge 로 열어 JSON 을 읽는다. 사본은 끝나면 지운다."""
     html_path = project / "portfolio.html"
     if not html_path.exists():
@@ -352,7 +361,7 @@ def measure(project: Path) -> dict:
     if not edge.found():
         raise SystemExit(f"오류: Edge 를 찾지 못했다 ({edge.EDGE}). 환경변수 EDGE 로 경로를 준다")
     html = html_path.read_text("utf-8")
-    config = {"colors": [c[0] for c in THEME_COLORS], "fontVars": [f[0] for f in THEME_FONTS]}
+    config = {"colors": [c[0] for c in THEME_COLORS], "fontVars": [f[0] for f in THEME_FONTS], "pageW": size.width_mm}
     script = f"<script>window.PF_EXPORT={json.dumps(config)};</script>" + MEASURE_JS
     patched = html.replace("</body>", script + "</body>", 1) if "</body>" in html else html + script
     tmp = project / "_export.html"
@@ -711,7 +720,7 @@ MEMO_CHAR_MM = 3.6  # 10pt 한글 한 자의 폭 안팎. 상자 높이를 어림
 MEMO_LINE_MM = 4.6  # 10pt 줄 높이 안팎
 
 
-def _add_memo(slide, memo: dict, Mm, Pt):
+def _add_memo(slide, memo: dict, size: pc.PageSize, Mm, Pt):
     """쪽 배치 파일이 data-pptx-memo 로 남긴 손질 메모를 그 요소의 왼쪽 위에 노란 상자로 둔다. 같은 글은 슬라이드 노트에도 있다."""
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
@@ -719,8 +728,8 @@ def _add_memo(slide, memo: dict, Mm, Pt):
     text = f"손질 메모: {memo['t']}"
     per_line = max(8, int((MEMO_W_MM - 4) / MEMO_CHAR_MM))
     h = 3 + math.ceil(len(text) / per_line) * MEMO_LINE_MM
-    x = min(max(memo["x"], 0.0), PAGE_W_MM - MEMO_W_MM)
-    y = min(max(memo["y"], 0.0), PAGE_H_MM - h)
+    x = min(max(memo["x"], 0.0), size.width_mm - MEMO_W_MM)
+    y = min(max(memo["y"], 0.0), size.height_mm - h)
     sh = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Mm(x), Mm(y), Mm(MEMO_W_MM), Mm(h))
     sh.name = "손질 메모"
     sh.shadow.inherit = False
@@ -850,8 +859,9 @@ def _reset_layouts(prs, names: list[str]) -> dict:
     return out
 
 
-def _setup_master(prs, name: str, data: dict, pal: Palette, fonts: Fonts, Mm):
+def _setup_master(prs, name: str, data: dict, pal: Palette, fonts: Fonts, size: pc.PageSize, Mm):
     """마스터의 이름, 바탕(종이색 테마 칸), 제목과 본문 자리 표시자, 글자 스타일. 날짜, 바닥글, 번호 자리 표시자는 지운다."""
+    page_w, page_h = size.width_mm, size.height_mm
     from pptx.oxml import parse_xml
     master = prs.slide_master
     el = master._element
@@ -870,9 +880,9 @@ def _setup_master(prs, name: str, data: dict, pal: Palette, fonts: Fonts, Mm):
     pad = pages[0].get("pad") if pages else None
     t_item = _first_title(pages, title_st)
     # 본문 자리 표시자의 아래 끝. 쪽 아래 절반에 있는 뼈대(쪽번호 줄)의 위에서 멈춘다
-    foot_tops = [min(it.get("y", PAGE_H_MM), it.get("y1", PAGE_H_MM), it.get("y2", PAGE_H_MM))
+    foot_tops = [min(it.get("y", page_h), it.get("y1", page_h), it.get("y2", page_h))
                  for pg in pages for it in pg.get("items", []) if it.get("fr")]
-    foot_tops = [y for y in foot_tops if y > PAGE_H_MM / 2]
+    foot_tops = [y for y in foot_tops if y > page_h / 2]
     from pptx.enum.shapes import PP_PLACEHOLDER
     for sp in list(master.placeholders):
         if sp.placeholder_format.type in (PP_PLACEHOLDER.DATE, PP_PLACEHOLDER.FOOTER, PP_PLACEHOLDER.SLIDE_NUMBER):
@@ -887,9 +897,9 @@ def _setup_master(prs, name: str, data: dict, pal: Palette, fonts: Fonts, Mm):
             sp.left, sp.top, sp.width, sp.height = Mm(t_item["x"]), Mm(t_item["y"]), Mm(t_item["w"]), Mm(t_item["h"])
         elif not is_title and pad:  # 본문. 울타리 안, 제목 아래
             top = (t_item["y"] + t_item["h"] + 4) if t_item else pad[0]
-            bottom = min(foot_tops + [PAGE_H_MM - pad[2]])
+            bottom = min(foot_tops + [page_h - pad[2]])
             sp.left, sp.top = Mm(pad[3]), Mm(top)
-            sp.width, sp.height = Mm(PAGE_W_MM - pad[1] - pad[3]), Mm(max(bottom - top, 10))
+            sp.width, sp.height = Mm(page_w - pad[1] - pad[3]), Mm(max(bottom - top, 10))
     tx = el.find(_q("p:txStyles"))
     faces = ("+mj", "+mn") if fonts.head and fonts.body else (None, None)
     for tag, st, face in (("p:titleStyle", title_st, faces[0]), ("p:bodyStyle", body_st, faces[1])):
@@ -1112,16 +1122,16 @@ def _xfrm(sp) -> tuple:
     return int(off.get("x")), int(off.get("y")), int(ext.get("cx")), int(ext.get("cy"))
 
 
-def build_pptx(data: dict, project: Path, out: Path) -> dict:
+def build_pptx(data: dict, project: Path, out: Path, size: pc.PageSize) -> dict:
     if not data.get("pages"):
         raise SystemExit("오류: 측정한 쪽이 없다. portfolio.html 에 .page 가 있는지 본다")
     # 마스터와 레이아웃을 만들다 예상 못한 XML 로 실패하면, 마스터 없이 빈 레이아웃과 RGB, 서체 이름으로 다시 만든다
     master_error = None
     try:
-        prs, info = _compose(data, project, with_master=True)
+        prs, info = _compose(data, project, size, with_master=True)
     except Exception as e:  # noqa: BLE001
         master_error = f"{type(e).__name__}: {e}"
-        prs, info = _compose(data, project, with_master=False)
+        prs, info = _compose(data, project, size, with_master=False)
     info["master_error"] = master_error
     # 사용자가 손으로 고친 파일이 다시 내보내기로 사라지지 않게 이전 파일은 portfolio_prev.pptx 로 민다
     prev = None
@@ -1140,13 +1150,13 @@ def build_pptx(data: dict, project: Path, out: Path) -> dict:
     return info
 
 
-def _compose(data: dict, project: Path, with_master: bool):
+def _compose(data: dict, project: Path, size: pc.PageSize, with_master: bool):
     """프레젠테이션을 짓는다. with_master 가 거짓이면 이전 방식이다(기본 마스터, 빈 레이아웃, RGB 색, 서체 이름)."""
     from pptx import Presentation
-    from pptx.util import Mm, Pt
+    from pptx.util import Emu, Mm, Pt
 
     prs = Presentation()
-    prs.slide_width, prs.slide_height = Mm(PAGE_W_MM), Mm(PAGE_H_MM)
+    prs.slide_width, prs.slide_height = Emu(size.width_emu), Emu(size.height_emu)
     pal, fonts = Palette(data.get("colors")), Fonts(data)
     name, types = _project_info(project, len(data["pages"]))
     styles = data.get("styles") or {}
@@ -1155,7 +1165,7 @@ def _compose(data: dict, project: Path, with_master: bool):
         # 테마를 쓰지 못했거나 마스터를 쓰지 않으면 run 과 도형이 테마를 가리키지 않게 한다. 색은 RGB, 서체는 이름으로 들어간다
         pal, fonts = Palette({}), Fonts({})
     if with_master:
-        _setup_master(prs, name, data, pal, fonts, Mm)
+        _setup_master(prs, name, data, pal, fonts, size, Mm)
         layouts = _reset_layouts(prs, list(dict.fromkeys(types)))
     else:
         layouts = {t: prs.slide_layouts[6] for t in types}  # 기본 템플릿의 빈 화면
@@ -1198,7 +1208,7 @@ def _compose(data: dict, project: Path, with_master: bool):
         cname = content_files[i].name if i < len(content_files) else ""
         notes = [f"{i + 1}쪽 — content/{cname}" if cname else f"{i + 1}쪽"]
         for memo in pg.get("memos") or []:
-            _add_memo(slide, memo, Mm, Pt)
+            _add_memo(slide, memo, size, Mm, Pt)
             notes.append(f"손질 메모: {memo['t']}")
             memo_count += 1
         slide.notes_slide.notes_text_frame.text = "\n".join(notes)
@@ -1250,9 +1260,10 @@ def export(project: Path) -> Path:
         import pptx  # noqa: F401
     except ModuleNotFoundError:
         raise SystemExit("오류: python-pptx 가 없다. uv run 에 --with python-pptx 를 더한다") from None
-    data = measure(project)
+    size = page_size(project)
+    data = measure(project, size)
     out = project / "portfolio.pptx"
-    info = build_pptx(data, project, out)
+    info = build_pptx(data, project, out, size)
     c = info["counts"]
     print(f"만듦: {out} ({info['pages']}쪽, 슬라이드에 글 상자 {c['text']}, 사각형 {c['rect']}, 선 {c['line']}, 그림 {c['img']})")
     lf = info["lifted"]
